@@ -28,6 +28,7 @@ import { calendarConflicts, calendarDays, dayLabel, timeLimits, timeProblemFor }
 import { WeekCalendar, type CalendarChange } from "@/components/package/WeekCalendar"; // Etapa 2e
 import { AutoOrganizeButton } from "@/components/package/AutoOrganizeButton"; // Etapa 4a
 import { DayRouteMap } from "@/components/package/DayRouteMap"; // Etapa 4e
+import { rainItemOf, swapPatches, swappedFor, undoPatches, type RowPatch } from "@/lib/rainPlan"; // Etapa 4f
 import { applyCopyChanges, copiesOf, isCopyId, metaWithCopies, newCid, originalId, splitCopyId, withCalendarCopies, type CalCopy } from "@/lib/calendarCopies"; // Etapa 4c
 import type { CalendarActions } from "@/components/package/CalendarControl";
 import type { PackageItem, ScheduleItem } from "@/types";
@@ -367,6 +368,50 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
     return ok;
   };
 
+  // Etapa 4f: Plano B para chuva (trocar / destrocar no calendário)
+  const writeRows = async (rows: RowPatch[]): Promise<boolean> => {
+    if (!supabase) return false;
+    const before = items;
+    const map = new Map(rows.map((r) => [r.id, r.patch]));
+    setItems((prev) => prev.map((i) => (map.has(i.id) ? { ...i, ...map.get(i.id) } : i)));
+    const results = await Promise.all(rows.map((r) => supabase.from("package_items").update(r.patch).eq("id", r.id)));
+    const failed = results.find((r) => r.error);
+    if (failed?.error) {
+      setItems(before);
+      toast.error("Não foi possível trocar pelo Plano B.", { description: failed.error.message, duration: 8000 });
+      load();
+      return false;
+    }
+    return true;
+  };
+
+  const swapRainPlan = async (item: PackageItem): Promise<boolean> => {
+    const main = items.find((i) => i.id === item.id);
+    const b = main ? rainItemOf(main, items) : null;
+    if (!main || !b || !main.cal_date) return false;
+    const ok = await writeRows(swapPatches(main, b));
+    if (ok) {
+      toast.success("Plano B no calendário.", {
+        duration: 8000,
+        description: `${b.title.slice(0, 60)} entrou no lugar de ${main.title.slice(0, 60)}, que voltou para a bandeja (continua no card).`,
+      });
+    }
+    return ok;
+  };
+
+  const undoRainSwap = async (item: PackageItem): Promise<boolean> => {
+    const b = items.find((i) => i.id === item.id);
+    const main = b ? swappedFor(b, items) : null;
+    if (!b || !main) return false;
+    const ok = await writeRows(undoPatches(b, main));
+    if (ok) {
+      toast.info("Plano A de volta.", {
+        description: `${main.title.slice(0, 60)} voltou ao calendário; ${b.title.slice(0, 60)} foi para a bandeja.`,
+      });
+    }
+    return ok;
+  };
+
   // Etapa 4b/4c: frase curta do cardzinho (original ou cópia)
   const saveCalendarNote = (item: PackageItem, text: string): Promise<boolean> => {
     const ref = splitCopyId(item.id);
@@ -631,7 +676,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                     {cat.id === 8 && ( /* Etapa 4a2: organização automática no topo do calendário */
                       <AutoOrganizeButton days={tripDays} items={calItems} limits={(d) => timeLimits(items, d)} onArrange={arrangeCalendar} />
                     )}
-                    {cat.id === 8 && <WeekCalendar days={tripDays} items={calItems} limits={(d) => timeLimits(items, d)} onArrange={arrangeCalendar} onNote={saveCalendarNote} onDuplicate={duplicateOnCalendar} onDeleteCopy={deleteCalendarCopy} />}{/* Etapa 4b: frase curta / Etapa 4c: cópias */}
+                    {cat.id === 8 && <WeekCalendar days={tripDays} items={calItems} limits={(d) => timeLimits(items, d)} onArrange={arrangeCalendar} onNote={saveCalendarNote} onDuplicate={duplicateOnCalendar} onDeleteCopy={deleteCalendarCopy} onRainSwap={swapRainPlan} onRainUndo={undoRainSwap} />}{/* Etapa 4b: frase curta / Etapa 4c: cópias */}
                     {cat.id === 8 && <DayRouteMap days={tripDays} items={calItems} destCity={selectedTrip?.destination_city} />}{/* Etapa 4e: mapa do dia */}
                     {cat.id === 9 && (
                       <BudgetArea
@@ -663,6 +708,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                               onDelete={deleteItem}
                               calendar={CALENDAR_CATEGORY_IDS.includes(cat.id) ? calendarActions : undefined}
                               money={money} /* Etapa 3d */
+                              siblings={areaItems} /* Etapa 4f */
                             />
                           ))}
                         </div>

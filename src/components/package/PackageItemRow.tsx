@@ -11,6 +11,8 @@ import { LocationAutocomplete } from '@/components/package/LocationAutocomplete'
 import { ItemDetails } from '@/components/package/ItemDetails'; // Etapa 2b
 import { hasDetails } from '@/lib/itemKinds';
 import { CalendarControl, type CalendarActions } from '@/components/package/CalendarControl'; // Etapa 2d
+import { RainPlanField } from '@/components/package/RainPlanField'; // Etapa 4f
+import { RAIN_CATEGORY_IDS } from '@/lib/rainPlan'; // Etapa 4f
 import { inBudget } from '@/lib/budget'; // Etapa 3a (checkbox)
 import { MoneyInput } from '@/components/package/MoneyInput'; // Etapa 3d
 import { BRL_ONLY, readFx, withFx, type FxEntry, type MoneyContext } from '@/lib/currency'; // Etapa 3d
@@ -24,6 +26,8 @@ interface Props {
   calendar?: CalendarActions;
   /** Etapa 3d: moedas e cotações do pacote */
   money?: MoneyContext;
+  /** Etapa 4f: itens do mesmo card (para escolher o Plano B) */
+  siblings?: PackageItem[];
 }
 
 const toText = (n: number | null) => (n === null || n === undefined ? '' : String(n).replace('.', ','));
@@ -32,7 +36,7 @@ const toDateTimeInput = (v?: string | null) => (v ? v.replace(' ', 'T').slice(0,
 /** "2026-12-10T00:00:00" -> "2026-12-10" (campo só data) */
 const toDateInput = (v?: string | null) => (v ? v.slice(0, 10) : '');
 
-export function PackageItemRow({ item, onUpdate, onDelete, calendar, money = BRL_ONLY }: Props) { // Etapa 3d
+export function PackageItemRow({ item, onUpdate, onDelete, calendar, money = BRL_ONLY, siblings }: Props) { // Etapa 3d
 
   const isTransport = item.category_id === 1;
   const isHotel = item.category_id === 2;
@@ -118,6 +122,7 @@ export function PackageItemRow({ item, onUpdate, onDelete, calendar, money = BRL
       )}
       {hasDetails(item.category_id) && <ItemDetails item={item} onUpdate={onUpdate} />}
       {hasDetails(item.category_id) && calendar && <CalendarControl item={item} calendar={calendar} />}
+      {RAIN_CATEGORY_IDS.includes(item.category_id) && siblings && <RainPlanField item={item} siblings={siblings} onUpdate={onUpdate} />}{/* Etapa 4f */}
 
       {isTransport && (
         <div className={styles.itemDates}>
