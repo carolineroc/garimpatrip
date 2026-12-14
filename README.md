@@ -46,7 +46,7 @@ cp .env.example .env.local
 O site abre mesmo sem chaves: cada seção mostra qual chave falta.
 
 ### 3. Criar o Banco de Dados no Supabase
-No painel do Supabase abra **SQL Editor → New query**, cole todo o conteúdo de `sql/01_schema.sql` e clique em **Run**.
+Veja `sql/README.md`. Mudanças no banco ficam em `sql/migrations/`, numeradas, e cada uma é rodada no **SQL Editor** do Supabase. Os SQLs antigos estão em `sql/_historico/`, só para consulta.
 
 ### 4. Iniciar o Servidor de Desenvolvimento
 ```bash
@@ -121,5 +121,5 @@ npm run build     # build de produção
 - `src/lib/` — Integrações com APIs (`providers.ts`), Supabase, cálculos de orçamento e radar.
 - `src/styles/` — Folhas de estilo em **CSS Puro**.
 - `src/proxy.ts` — Mantém o login ativo (no Next.js 16 o antigo `middleware.ts` se chama `proxy.ts`).
-- `sql/01_schema.sql` — Tabelas, índices, regras de segurança (RLS), limites e funções.
+- `sql/README.md` — Mapa das tabelas do banco. Migrações em `sql/migrations/`, SQLs antigos em `sql/_historico/`.
 - `data-pipeline/` + `.github/workflows/` — Robô diário em Python.
