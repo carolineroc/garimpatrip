@@ -13,7 +13,6 @@
 import type { PackageItem } from "@/types";
 import type { TimeLimits } from "@/lib/calendar";
 import { originalId } from "@/lib/calendarCopies";
-import { isRainReserve, isRainSwappedOut } from "@/lib/rainPlan"; // Etapa 4f
 
 export interface AutoChange {
   id: string;
@@ -257,9 +256,7 @@ function mealTime(day: DaySlot, w: MealWindow): number | null {
 }
 
 export function planAutoOrganize(items: PackageItem[], days: string[], limits: (d: string) => TimeLimits): AutoPlan {
-  // Etapa 4f: Plano B de reserva e item trocado pelo Plano B ficam de fora
-  const pending = items.filter((i) => AUTO_CATEGORY_IDS.includes(i.category_id) && !i.cal_date &&
-    !isRainReserve(items.find((o) => o.id === originalId(i.id)) ?? i, items) && !isRainSwappedOut(i, items));
+  const pending = items.filter((i) => AUTO_CATEGORY_IDS.includes(i.category_id) && !i.cal_date);
   const noAddress = pending.filter((i) => !hasPoint(i));
   let pool = pending.filter((i) => i.category_id === 3 && hasPoint(i));
   let food = pending.filter((i) => i.category_id === 6 && hasPoint(i));

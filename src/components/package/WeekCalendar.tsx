@@ -21,9 +21,10 @@ import {
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { toast } from 'sonner';
-import { ChevronLeft, ChevronRight, CloudRain, Copy, GripVertical, Inbox, Pencil, Trash2, X } from 'lucide-react';
-import { isRainReserve, rainItemOf, rainParentsOf, rainPlanOf, swappedFor } from '@/lib/rainPlan'; // Etapa 4f
+import { ChevronLeft, ChevronRight, Copy, GripVertical, Inbox, Pencil, Trash2, X } from 'lucide-react';
 import { isCopy } from '@/lib/calendarCopies'; // Etapa 4c
+import { DayWeatherBadge, useTripWeather } from '@/components/package/DayWeather'; // Etapa 4g
+import type { DayWeather } from '@/lib/weather'; // Etapa 4g
 import { MonthCalendar } from '@/components/package/MonthCalendar'; // Etapa 2f
 import {
   DURATION_OPTIONS,
@@ -64,12 +65,12 @@ interface Props {
   /** Etapa 4c: duplicar o cardzinho / excluir uma cópia */
   onDuplicate?: (item: PackageItem) => Promise<boolean>;
   onDeleteCopy?: (item: PackageItem) => Promise<boolean>;
-  /** Etapa 4f: trocar pelo Plano B / destrocar */
-  onRainSwap?: (item: PackageItem) => Promise<boolean>;
-  onRainUndo?: (item: PackageItem) => Promise<boolean>;
+  /** Etapa 4g: destino, para a previsão do tempo */
+  destCity?: string | null;
 }
 
-export function WeekCalendar({ days, items, limits, onArrange, onNote, onDuplicate, onDeleteCopy, onRainSwap, onRainUndo }: Props) {
+export function WeekCalendar({ days, items, limits, onArrange, onNote, onDuplicate, onDeleteCopy, destCity }: Props) {
+  const weather = useTripWeather(destCity, days); // Etapa 4g
   const gridRef = useRef<HTMLDivElement | null>(null);
   const [canLeft, setCanLeft] = useState(false);
   const [canRight, setCanRight] = useState(false);
@@ -279,7 +280,6 @@ export function WeekCalendar({ days, items, limits, onArrange, onNote, onDuplica
       ) : (
     <NoteCtx.Provider value={onNote ?? null}>{/* Etapa 4b */}
     <CopyCtx.Provider value={onDuplicate && onDeleteCopy ? { duplicate: onDuplicate, remove: onDeleteCopy } : null}>{/* Etapa 4c */}
-    <RainCtx.Provider value={onRainSwap && onRainUndo ? { items, swap: onRainSwap, undo: onRainUndo } : null}>{/* Etapa 4f */}
     <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setActiveId(null)}>
       <div className={styles.wkWrap}>
         <Tray items={columns[TRAY]} days={days} open={trayOpen} onToggle={() => setTrayOpen((o) => !o)} />
@@ -311,6 +311,7 @@ export function WeekCalendar({ days, items, limits, onArrange, onNote, onDuplica
               onEdit={setEditingId}
               onSaveTime={saveTime}
               onRemove={removeItem}
+              weather={weather[d]} /* Etapa 4g */
             />
           ))}
         </div>
@@ -318,7 +319,6 @@ export function WeekCalendar({ days, items, limits, onArrange, onNote, onDuplica
 
       <DragOverlay>{active ? <CardBody item={active} overlay /> : null}</DragOverlay>
     </DndContext>
-    </RainCtx.Provider>
     </CopyCtx.Provider>
     </NoteCtx.Provider>
       )}
@@ -361,9 +361,10 @@ interface DayProps {
   onEdit: (id: string | null) => void;
   onSaveTime: (item: PackageItem, time: string, duration: number | null) => Promise<boolean>;
   onRemove: (item: PackageItem) => void;
+  weather?: DayWeather; // Etapa 4g
 }
 
-function DayColumn({ date, items, allItems, limits, editingId, onEdit, onSaveTime, onRemove }: DayProps) {
+function DayColumn({ date, items, allItems, limits, editingId, onEdit, onSaveTime, onRemove, weather }: DayProps) {
   const { setNodeRef, isOver } = useDroppable({ id: dayKey(date) });
   const anchors = anchorsForDay(allItems, date);
   const top = anchors.filter((a) => !a.startsWith('Partida'));
@@ -374,6 +375,7 @@ function DayColumn({ date, items, allItems, limits, editingId, onEdit, onSaveTim
         <strong>{dayLabel(date)}</strong>
         <span>{items.length > 0 ? `${items.length} ${items.length === 1 ? 'item' : 'itens'}` : 'Dia livre'}</span>
       </div>
+      <DayWeatherBadge weather={weather} />{/* Etapa 4g */}
       {top.map((a) => <span key={a} className={styles.wkAnchor}>{a}</span>)}
       <SortableContext id={dayKey(date)} items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
         <div className={styles.wkList}>
@@ -454,7 +456,6 @@ function CardBody({ item, compact, note, problem, limits, editing, onEdit, onSav
       <span className={styles.wkTitle}>{item.title}</span>
       <small className={styles.wkArea} style={{ color: cat?.color }}>Área {areaNumber(item.category_id)} · {cat?.title}{isCopy(item) && <span className={styles.wkCopyBadge}>cópia</span>}{/* Etapa 4c */}</small>
       {!overlay && <NoteBox item={item} />}{/* Etapa 4b */}
-      {!overlay && <RainLine item={item} compact={compact} />}{/* Etapa 4f */}
       {note && <span className={styles.calTimeWarn}>{note}</span>}
       {problem && <span className={styles.calTimeWarn}>{problem}</span>}
       {editing && onSaveTime && limits && <TimeEditor item={item} limits={limits} onSave={onSaveTime} onCancel={() => onEdit?.(null)} />}
@@ -491,64 +492,6 @@ function CopyButtons({ item }: { item: PackageItem }) {
       )}
     </>
   );
-}
-
-// Etapa 4f: Plano B para chuva no cardzinho
-interface RainActions {
-  items: PackageItem[];
-  swap: (item: PackageItem) => Promise<boolean>;
-  undo: (item: PackageItem) => Promise<boolean>;
-}
-const RainCtx = React.createContext<RainActions | null>(null);
-
-function RainLine({ item, compact }: { item: PackageItem; compact?: boolean }) {
-  const ctx = React.useContext(RainCtx);
-  const [busy, setBusy] = useState(false);
-  if (!ctx) return null;
-  const all = ctx.items;
-  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
-  const run = async (fn: (i: PackageItem) => Promise<boolean>) => {
-    if (busy) return;
-    setBusy(true);
-    await fn(item);
-    setBusy(false);
-  };
-  const btn = (label: string, title: string, fn: (i: PackageItem) => Promise<boolean>) => (
-    <button type="button" className={styles.wkRainBtn} disabled={busy} title={title}
-      onPointerDown={stop} onMouseDown={stop} onTouchStart={stop} onKeyDown={stop}
-      onClick={(e) => { e.stopPropagation(); run(fn); }}>
-      {label}
-    </button>
-  );
-
-  const replaced = swappedFor(item, all);
-  if (replaced) {
-    return (
-      <span className={styles.wkRain}>
-        <CloudRain size={11} /> Plano B no lugar de {replaced.title}
-        {!compact && btn('Destrocar', `Volta ${replaced.title} para este lugar`, ctx.undo)}
-      </span>
-    );
-  }
-  const plan = rainPlanOf(item);
-  const b = plan ? rainItemOf(item, all) : null;
-  if (plan && (b || plan.text)) {
-    const canSwap = Boolean(b) && !isCopy(item) && !compact && Boolean(item.cal_date);
-    return (
-      <span className={styles.wkRain}>
-        <CloudRain size={11} /> Plano B: {[b?.title, plan.text].filter(Boolean).join(' · ')}
-        {canSwap && b && btn('Trocar', `${b.title} entra neste dia e horário; este item volta para a bandeja`, ctx.swap)}
-      </span>
-    );
-  }
-  if (compact && isRainReserve(item, all)) {
-    return (
-      <span className={styles.wkRain}>
-        <CloudRain size={11} /> Reserva: Plano B de {rainParentsOf(item, all).map((p) => p.title).join(', ')}
-      </span>
-    );
-  }
-  return null;
 }
 
 // Etapa 4b: frase curta opcional em cada cardzinho do calendário (dentro dos dias ou na bandeja)
