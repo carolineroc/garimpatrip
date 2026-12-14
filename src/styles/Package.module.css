@@ -1389,11 +1389,3 @@
   opacity: 0.5;
   cursor: default;
 }
-
-/* Etapa 4g: previsão do tempo no cabeçalho do dia */
-.wkWx { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin: 0.3rem 0 0.2rem; font-size: 0.74rem; color: var(--text-muted); cursor: help; }
-.wkWx svg { flex-shrink: 0; }
-.wkWxTemp { font-weight: 600; color: inherit; }
-.wkWxRain { display: inline-flex; align-items: center; gap: 0.15rem; color: #2563eb; }
-.wkWxTag { margin-left: auto; padding: 0.05rem 0.4rem; border-radius: 999px; background: #f1f5f9; color: #64748b; font-size: 0.66rem; font-weight: 600; white-space: nowrap; }
-.wkWxTagForecast { background: #dcfce7; color: #166534; }

@@ -631,7 +631,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                     {cat.id === 8 && ( /* Etapa 4a2: organização automática no topo do calendário */
                       <AutoOrganizeButton days={tripDays} items={calItems} limits={(d) => timeLimits(items, d)} onArrange={arrangeCalendar} />
                     )}
-                    {cat.id === 8 && <WeekCalendar days={tripDays} items={calItems} limits={(d) => timeLimits(items, d)} onArrange={arrangeCalendar} onNote={saveCalendarNote} onDuplicate={duplicateOnCalendar} onDeleteCopy={deleteCalendarCopy} destCity={selectedTrip?.destination_city} />}{/* Etapa 4b: frase curta / Etapa 4c: cópias */}
+                    {cat.id === 8 && <WeekCalendar days={tripDays} items={calItems} limits={(d) => timeLimits(items, d)} onArrange={arrangeCalendar} onNote={saveCalendarNote} onDuplicate={duplicateOnCalendar} onDeleteCopy={deleteCalendarCopy} />}{/* Etapa 4b: frase curta / Etapa 4c: cópias */}
                     {cat.id === 8 && <DayRouteMap days={tripDays} items={calItems} destCity={selectedTrip?.destination_city} />}{/* Etapa 4e: mapa do dia */}
                     {cat.id === 9 && (
                       <BudgetArea

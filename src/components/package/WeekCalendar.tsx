@@ -23,8 +23,6 @@ import { CSS } from '@dnd-kit/utilities';
 import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight, Copy, GripVertical, Inbox, Pencil, Trash2, X } from 'lucide-react';
 import { isCopy } from '@/lib/calendarCopies'; // Etapa 4c
-import { DayWeatherBadge, useTripWeather } from '@/components/package/DayWeather'; // Etapa 4g
-import type { DayWeather } from '@/lib/weather'; // Etapa 4g
 import { MonthCalendar } from '@/components/package/MonthCalendar'; // Etapa 2f
 import {
   DURATION_OPTIONS,
@@ -65,12 +63,9 @@ interface Props {
   /** Etapa 4c: duplicar o cardzinho / excluir uma cópia */
   onDuplicate?: (item: PackageItem) => Promise<boolean>;
   onDeleteCopy?: (item: PackageItem) => Promise<boolean>;
-  /** Etapa 4g: destino, para a previsão do tempo */
-  destCity?: string | null;
 }
 
-export function WeekCalendar({ days, items, limits, onArrange, onNote, onDuplicate, onDeleteCopy, destCity }: Props) {
-  const weather = useTripWeather(destCity, days); // Etapa 4g
+export function WeekCalendar({ days, items, limits, onArrange, onNote, onDuplicate, onDeleteCopy }: Props) {
   const gridRef = useRef<HTMLDivElement | null>(null);
   const [canLeft, setCanLeft] = useState(false);
   const [canRight, setCanRight] = useState(false);
@@ -311,7 +306,6 @@ export function WeekCalendar({ days, items, limits, onArrange, onNote, onDuplica
               onEdit={setEditingId}
               onSaveTime={saveTime}
               onRemove={removeItem}
-              weather={weather[d]} /* Etapa 4g */
             />
           ))}
         </div>
@@ -361,10 +355,9 @@ interface DayProps {
   onEdit: (id: string | null) => void;
   onSaveTime: (item: PackageItem, time: string, duration: number | null) => Promise<boolean>;
   onRemove: (item: PackageItem) => void;
-  weather?: DayWeather; // Etapa 4g
 }
 
-function DayColumn({ date, items, allItems, limits, editingId, onEdit, onSaveTime, onRemove, weather }: DayProps) {
+function DayColumn({ date, items, allItems, limits, editingId, onEdit, onSaveTime, onRemove }: DayProps) {
   const { setNodeRef, isOver } = useDroppable({ id: dayKey(date) });
   const anchors = anchorsForDay(allItems, date);
   const top = anchors.filter((a) => !a.startsWith('Partida'));
@@ -375,7 +368,6 @@ function DayColumn({ date, items, allItems, limits, editingId, onEdit, onSaveTim
         <strong>{dayLabel(date)}</strong>
         <span>{items.length > 0 ? `${items.length} ${items.length === 1 ? 'item' : 'itens'}` : 'Dia livre'}</span>
       </div>
-      <DayWeatherBadge weather={weather} />{/* Etapa 4g */}
       {top.map((a) => <span key={a} className={styles.wkAnchor}>{a}</span>)}
       <SortableContext id={dayKey(date)} items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
         <div className={styles.wkList}>

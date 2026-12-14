@@ -132,7 +132,7 @@ export interface GeoPoint {
 
 //   return null;
 // }
-export async function geocode(text: string): Promise<GeoPoint | null> { // Etapa 4g: exportada
+async function geocode(text: string): Promise<GeoPoint | null> {
   const key = process.env.GEOAPIFY_API_KEY;
   const clean = cleanCity(text);
   if (clean.length < 2) return null;
