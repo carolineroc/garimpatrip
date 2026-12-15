@@ -1,3 +1,4 @@
+import { trackedFetch } from "@/lib/browserApi";
 export const LOCAL_IATA: Record<string, string> = {
   "sao paulo": "SAO",
   jericoacoara: "JJD",
@@ -258,7 +259,12 @@ export function getAirportAndHubInfo(destination: string): HubInfo {
   };
 }
 
-export async function resolveIata(input: string): Promise<string | null> {
+// R2a: no navegador usa trackedFetch (registra no painel); no servidor, providers.ts
+// passa apiFetch (conta a cota e registra).
+export async function resolveIata(
+  input: string,
+  fetcher: (url: string, init?: RequestInit) => Promise<Response> = trackedFetch,
+): Promise<string | null> {
   const local = extractIata(input);
   if (local) return local;
 
@@ -269,7 +275,7 @@ export async function resolveIata(input: string): Promise<string | null> {
 
   try {
     const url = `https://autocomplete.travelpayouts.com/places2?term=${encodeURIComponent(selectedCity)}&locale=pt&types[]=city&types[]=airport`;
-    const res = await fetch(url, { next: { revalidate: 86400 } });
+    const res = await fetcher(url, { next: { revalidate: 86400 } } as RequestInit);
     if (!res.ok) return null;
     const data = (await res.json()) as {
       code?: string;

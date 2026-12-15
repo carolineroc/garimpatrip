@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { apiFetch } from "@/lib/apiGate";
 import aliasesData from "@/data/destination_aliases.json";
 
 export interface PlaceSuggestion {
@@ -163,7 +164,7 @@ export async function GET(req: Request) {
   // 3. Cidades normais via Open-Meteo Geocoding
   try {
     const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(term)}&count=12&language=pt&format=json`;
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       headers: { "User-Agent": "GarimpaTrip/1.0", Accept: "application/json" },
       next: { revalidate: 86400 },
     });

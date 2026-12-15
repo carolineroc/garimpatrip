@@ -1,6 +1,7 @@
+// Perfil de caminhada (OpenRouteService). A cota é controlada em src/lib/apiGate.ts (R2a).
 import { NextResponse } from 'next/server';
 import { calculateWalkingElevation } from '@/lib/openrouteservice';
-import { checkQuotaAndTrack } from '@/lib/quotaManager';
+import { QuotaBlockedError } from '@/lib/apiGate';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -16,49 +17,33 @@ export async function GET(request: Request) {
     );
   }
 
-  // Limite diario de 1.800 consultas para o OpenRouteService
-  const quotaCheck = await checkQuotaAndTrack(
-    'openrouteservice',
-    'daily',
-    1800,
-    '/api/routes/walking',
-    async () => {
-      const routeData = await calculateWalkingElevation(startLon, startLat, endLon, endLat);
-      return {
-        status: routeData ? 200 : 502,
-        data: routeData,
-      };
-    }
-  );
-
   const fallbackUrl =
     'https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=' +
     startLat + '%2C' + startLon + '%3B' + endLat + '%2C' + endLon;
 
-  if (quotaCheck.quotaExceeded) {
-    return NextResponse.json({
-      fallback: true,
-      quotaExceeded: true,
-      message: 'Limite diario de consultas do mapa atingido. Voce pode visualizar o trajeto no OpenStreetMap:',
-      fallbackUrl,
-    });
-  }
-
-  if (!quotaCheck.data) {
+  try {
+    const route = await calculateWalkingElevation(startLon, startLat, endLon, endLat);
+    if (!route) {
+      return NextResponse.json({
+        fallback: true,
+        message: 'Nao foi possivel calcular o perfil exato no momento. Visualize diretamente no mapa:',
+        fallbackUrl,
+      });
+    }
+    return NextResponse.json({ route, fallbackUrl });
+  } catch (err) {
+    if (err instanceof QuotaBlockedError) {
+      return NextResponse.json({
+        fallback: true,
+        quotaExceeded: true,
+        message: 'Limite diario de consultas do mapa atingido. Voce pode visualizar o trajeto no OpenStreetMap:',
+        fallbackUrl,
+      });
+    }
     return NextResponse.json({
       fallback: true,
       message: 'Nao foi possivel calcular o perfil exato no momento. Visualize diretamente no mapa:',
       fallbackUrl,
     });
   }
-
-  return NextResponse.json({
-    route: quotaCheck.data,
-    quota: {
-      remaining: quotaCheck.remaining,
-      limit: 1800,
-      period: 'diario',
-    },
-    fallbackUrl,
-  });
 }

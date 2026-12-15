@@ -22,18 +22,17 @@ import type {
   CitySummary,
 } from "@/types";
 import { cityName, cleanCity, slugifyCity, resolveIata } from "@/lib/iata";
-import { getSupabaseAdmin } from "@/lib/supabase/admin";
+import { apiFetch, apiJson } from "@/lib/apiGate";
 
 const TIMEOUT_MS = 10_000;
 
-async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
-    ...init,
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-    next: { revalidate: 1800 },
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()) as T;
+// R2a: toda chamada passa pela porta única (src/lib/apiGate.ts): conta a cota,
+// bloqueia em 90% e grava em api_calls. Cache padrão de 30 min.
+async function getJson<T>(
+  url: string,
+  init?: RequestInit & { next?: { revalidate?: number | false } },
+): Promise<T> {
+  return apiJson<T>(url, { ...init, next: init?.next ?? { revalidate: 1800 } }, { timeoutMs: TIMEOUT_MS });
 }
 
 function missingKey(name: string): SearchResponse {
@@ -48,29 +47,6 @@ function failed(provider: string): SearchResponse {
     results: [],
     notice: `Não foi possível consultar ${provider} agora. Tente novamente em instantes.`,
   };
-}
-
-// Etapa 2c: exportada para a rota /api/geo/reverse registrar o uso da Geoapify
-export async function logApiTelemetry(
-  provider: string,
-  action: string,
-  status: string,
-  destination?: string,
-  latencyMs?: number,
-  metadata?: Record<string, unknown>,
-) {
-  try {
-    const admin = getSupabaseAdmin();
-    if (!admin) return;
-    await admin.from("api_telemetry_events").insert({
-      provider,
-      action,
-      status,
-      destination,
-      latency_ms: latencyMs,
-      metadata: metadata ?? {},
-    });
-  } catch {}
 }
 
 export interface GeoPoint {
@@ -200,7 +176,6 @@ async function geoapifyPlaces(
 ): Promise<SearchResponse> {
   const key = process.env.GEOAPIFY_API_KEY;
   if (!key) return missingKey("GEOAPIFY_API_KEY");
-  const t0 = Date.now();
   const clean = cleanCity(destination);
   try {
     const point = await geocode(clean);
@@ -245,24 +220,8 @@ async function geoapifyPlaces(
           },
         };
       });
-    logApiTelemetry(
-      "geoapify",
-      categories,
-      "success",
-      destination,
-      Date.now() - t0,
-      { count: results.length },
-    );
     return { results };
   } catch (err: any) {
-    logApiTelemetry(
-      "geoapify",
-      categories,
-      "error",
-      destination,
-      Date.now() - t0,
-      { error: err.message },
-    );
     return failed("Geoapify");
   }
 }
@@ -289,8 +248,8 @@ export async function searchFlights(
   const cleanOrig = cleanCity(origin);
 
   const [o, d] = await Promise.all([
-    resolveIata(origin),
-    resolveIata(destination),
+    resolveIata(origin, apiFetch),
+    resolveIata(destination, apiFetch),
   ]);
 
   // Quando o destino não possui aeroporto comercial regular
@@ -327,7 +286,6 @@ export async function searchFlights(
     process.env.TRAVELPAYOUTS_TOKEN || process.env.TRAVELPAYOUTS_API_KEY;
   if (!token) return missingKey("TRAVELPAYOUTS_TOKEN");
 
-  const t0 = Date.now();
   try {
     const params = new URLSearchParams({
       origin: o,
@@ -387,16 +345,6 @@ export async function searchFlights(
       };
     });
 
-    logApiTelemetry(
-      "travelpayouts",
-      "prices_for_dates",
-      "success",
-      `${o}->${d}`,
-      Date.now() - t0,
-      {
-        count: results.length,
-      },
-    );
 
     const generalGoogleUrl = `https://www.google.com/travel/flights?q=Voos+de+${o}+para+${d}&hl=pt-BR&curr=BRL`;
     return {
@@ -408,16 +356,6 @@ export async function searchFlights(
           : undefined,
     };
   } catch (err: any) {
-    logApiTelemetry(
-      "travelpayouts",
-      "prices_for_dates",
-      "error",
-      `${o}->${d}`,
-      Date.now() - t0,
-      {
-        error: err.message,
-      },
-    );
     return failed("Travelpayouts (Voos)");
   }
 }
@@ -545,7 +483,6 @@ export async function searchTours(
     };
   }
 
-  const t0 = Date.now();
   try {
     // Usar idioma 'en' pois 'pt' causa HTTP 400 na OpenTripMap
     const geo = await getJson<{ lat?: number; lon?: number; status?: string }>(
@@ -619,10 +556,6 @@ export async function searchTours(
       };
     });
 
-    logApiTelemetry("opentripmap", "tours", "success", clean, Date.now() - t0, {
-      count: results.length,
-      radius_m: TOURS_RADIUS_M,
-    });
     return {
       results,
       notice:
@@ -633,9 +566,6 @@ export async function searchTours(
     };
   } catch (err: any) {
     const msg = String(err?.message || "");
-    logApiTelemetry("opentripmap", "tours", "error", clean, Date.now() - t0, {
-      error: msg,
-    });
     let notice =
       "Não foi possível consultar a OpenTripMap agora. Explore passeios nos agregadores parceiros acima.";
     if (msg.includes("HTTP 429"))
@@ -716,15 +646,15 @@ async function searchFerryTerminals(
   const radius = 18000;
   const query = `[out:json][timeout:12];(node[amenity=ferry_terminal](around:${radius},${point.lat},${point.lon});way[amenity=ferry_terminal](around:${radius},${point.lat},${point.lon});relation[amenity=ferry_terminal](around:${radius},${point.lat},${point.lon});node[waterway=dock](around:${radius},${point.lat},${point.lon});way[waterway=dock](around:${radius},${point.lat},${point.lon});node[leisure=boat_rental](around:${radius},${point.lat},${point.lon}););out center tags 12;`;
   try {
-    const response = await fetch(
+    const response = await apiFetch(
       `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`,
       {
         headers: {
           "User-Agent": "GarimpaTrip/1.0 (contato@garimpatrip.com.br)",
         },
-        cache: "force-cache",
         next: { revalidate: 86400 },
       },
+      { timeoutMs: TIMEOUT_MS },
     );
     if (!response.ok) return [];
     const data = (await response.json()) as {
@@ -1179,7 +1109,6 @@ function generatePackingTip(
 export async function fetchWeather(
   destination: string,
 ): Promise<WeatherData | null> {
-  const t0 = Date.now();
   try {
     const point = await geocode(destination);
     if (!point) return null;
@@ -1208,13 +1137,6 @@ export async function fetchWeather(
     const code = data.current.weather_code;
     const precip = data.current.precipitation;
 
-    logApiTelemetry(
-      "open_meteo",
-      "weather",
-      "success",
-      destination,
-      Date.now() - t0,
-    );
 
     return {
       destination: cityName(destination),
@@ -1229,13 +1151,6 @@ export async function fetchWeather(
       packingTip: generatePackingTip(max, min, precip),
     };
   } catch {
-    logApiTelemetry(
-      "open_meteo",
-      "weather",
-      "error",
-      destination,
-      Date.now() - t0,
-    );
     return null;
   }
 }
@@ -1248,19 +1163,11 @@ export interface CurrencyRates {
 }
 
 export async function fetchCurrencyRates(): Promise<CurrencyRates> {
-  const t0 = Date.now();
   try {
     const data = await getJson<
       Record<string, { bid: string; create_date: string }>
     >("https://economia.awesomeapi.com.br/last/USD-BRL,EUR-BRL,ARS-BRL");
     const n = (k: string) => (data[k]?.bid ? Number(data[k].bid) : null);
-    logApiTelemetry(
-      "awesomeapi",
-      "rates",
-      "success",
-      undefined,
-      Date.now() - t0,
-    );
     return {
       USD_BRL: n("USDBRL"),
       EUR_BRL: n("EURBRL"),
@@ -1268,7 +1175,6 @@ export async function fetchCurrencyRates(): Promise<CurrencyRates> {
       updatedAt: data.USDBRL?.create_date ?? null,
     };
   } catch {
-    logApiTelemetry("awesomeapi", "rates", "error", undefined, Date.now() - t0);
     return { USD_BRL: null, EUR_BRL: null, ARS_BRL: null, updatedAt: null };
   }
 }
@@ -1295,7 +1201,6 @@ export async function fetchRatesToBRL(codes: string[]): Promise<RatesToBRL> {
   let fromAwesome = 0;
   let fromEr = 0;
 
-  const t0 = Date.now();
   try {
     const data = await getJson<Record<string, { bid: string; create_date: string }>>(
       `https://economia.awesomeapi.com.br/last/${wanted.map((c) => `${c}-BRL`).join(",")}`,
@@ -1309,14 +1214,11 @@ export async function fetchRatesToBRL(codes: string[]): Promise<RatesToBRL> {
         updatedAt = updatedAt ?? row.create_date ?? null;
       }
     }
-    logApiTelemetry("awesomeapi", "rates_multi", "success", wanted.join(","), Date.now() - t0);
   } catch {
-    logApiTelemetry("awesomeapi", "rates_multi", "error", wanted.join(","), Date.now() - t0);
   }
 
   const missing = wanted.filter((c) => rates[c] === null);
   if (missing.length > 0) {
-    const t1 = Date.now();
     try {
       const data = await getJson<{ result: string; time_last_update_utc?: string; rates?: Record<string, number> }>(
         "https://open.er-api.com/v6/latest/BRL",
@@ -1332,9 +1234,7 @@ export async function fetchRatesToBRL(codes: string[]): Promise<RatesToBRL> {
       if (!updatedAt && data.time_last_update_utc) {
         updatedAt = new Date(data.time_last_update_utc).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
       }
-      logApiTelemetry("exchangerate-api", "rates_multi", "success", missing.join(","), Date.now() - t1);
     } catch {
-      logApiTelemetry("exchangerate-api", "rates_multi", "error", missing.join(","), Date.now() - t1);
     }
   }
 

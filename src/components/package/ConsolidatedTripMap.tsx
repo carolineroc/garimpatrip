@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { MapPin, Navigation, ExternalLink, Layers } from "lucide-react";
 import type { PackageItem, ScheduleItem, Trip } from "@/types";
 import { areaNumber } from "@/lib/categories"; // Etapa 2c3
+import { trackedFetch } from "@/lib/browserApi"; // R2a: registra a chamada no painel
 
 declare global {
   interface Window {
@@ -164,7 +165,7 @@ export function ConsolidatedTripMap({
           setMapStatus(`Localizando ${destCity} no mapa…`);
           try {
             const geocodeUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(destCity)}&count=1&language=pt&format=json`;
-            const res = await fetch(geocodeUrl);
+            const res = await trackedFetch(geocodeUrl);
             const data = await res.json();
             const hit = data?.results?.[0];
             const lat = hit?.latitude ?? -14.235;

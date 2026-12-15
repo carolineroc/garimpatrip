@@ -30,6 +30,7 @@ Para criar uma nova, copie `sql/migrations/_MODELO.sql`.
 | 001 | `001_base_atual.sql` | Registra o núcleo do site e o Radar como estavam em 15/12/2026 e tira das chaves públicas o acesso às funções de manutenção | R1 |
 | 002 | `002_observabilidade.sql` | Acerta `pipeline_runs` e `site_events`, cria `api_calls` e as cotas com bloqueio em 90%, protege as views do Looker | R1 |
 | 003 | `003_destinos_orcamento_cambio.sql` | Cria `destinations`, liga `trips` a ela e passa orçamento e câmbio de `package_items` para colunas próprias | R1 |
+| 004 | `004_cotas_por_hora.sql` | Cotas aceitam limite por hora; cadastra Open-Meteo e Overpass | R2a |
 
 ## Tabelas
 
@@ -73,11 +74,11 @@ Ainda ficam em `meta_details`: dados originais do parceiro (`raw_payload`, `prov
 |---|---|---|---|
 | `pipeline_runs` | Cada execução do robô: nome, status, duração, registros gravados, erro | R | B |
 | `site_events` | Acessos, buscas, cliques em parceiros (`affiliate_click`), login, roteiros criados ou abandonados, com país, região e cidade | S (a partir da R5) | B, G |
-| `api_calls` | Uma linha por chamada a uma API externa: sucesso, código, tempo, se foi barrada pela cota | S (a partir da R2) | B, G |
+| `api_calls` | Uma linha por chamada a uma API externa: sucesso, código, tempo, se foi barrada pela cota. `metadata.origem` diz se a chamada saiu do servidor ou do navegador | S (`src/lib/apiGate.ts`) e N (pela rota `/api/telemetry/api-call`) | B, G |
 | `api_quota_limits` | Limite gratuito de cada API por minuto, dia ou mês, e o ponto de bloqueio (90%) | à mão, no SQL Editor | S |
-| `api_quota_usage` | Contador de chamadas liberadas e barradas em cada período | função `consume_api_quota` | B, G |
+| `api_quota_usage` | Contador de chamadas liberadas e barradas em cada período (minuto, hora, dia, mês). Só conta as chamadas do servidor | função `consume_api_quota` | B, G |
 
-#### Cotas das APIs (conferidas em 14/12/2026)
+#### Cotas das APIs (conferidas em 14 e 15/12/2026)
 
 | API | Limite gratuito | Bloqueio (90%) |
 |---|---|---|
@@ -86,6 +87,9 @@ Ainda ficam em `meta_details`: dados originais do parceiro (`raw_payload`, `prov
 | AwesomeAPI | 100 mil por mês (com chave) | 90 mil |
 | Geoapify | 3.000 por dia | 2.700 |
 | OpenRouteService | 2.000 por dia e 40 por minuto | 1.800 e 36 |
+| Open-Meteo (servidor) | 10.000 por dia, 5.000 por hora e 600 por minuto, só uso não comercial | 9.000, 4.500 e 540 |
+| Overpass (terminais de balsa) | Sem número oficial para apps; cerca de 100 por dia | 90 |
+| Photon, Wikipedia, Wikivoyage, ExchangeRate-API, autocompletar da Travelpayouts | Não publicam limite | só contadas |
 | Brave (só no computador local) | 1.000 por mês | 900 |
 
 Para mudar um limite: `UPDATE public.api_quota_limits SET quota_limit = ... WHERE provider = '...' AND period = '...';`
@@ -123,6 +127,8 @@ Elas viram `_old_<nome>` e são apagadas 30 dias depois. A função `increment_a
 
 | Assunto | Decisão |
 |---|---|
+| Chamadas a APIs (R2a) | Toda chamada do servidor passa por `src/lib/apiGate.ts`: conta a cota, bloqueia em 90% e grava em `api_calls`. Resposta vinda do cache não gasta cota. Se o Supabase não responder, a chamada é liberada. |
+| APIs chamadas pelo navegador | Photon, Open-Meteo (achar a cidade no mapa) e o autocompletar da Travelpayouts continuam saindo do navegador, porque limitam por IP e na Vercel todos os visitantes dividiriam um IP só. O navegador avisa `/api/telemetry/api-call`, que grava em `api_calls`. Não consomem cota. |
 | Cliques em parceiros | Ficam em `site_events` com `event_type = 'affiliate_click'`. Não haverá `affiliate_clicks`. |
 | Página `/box` (antiga Caixa) | Sai do site na R2. |
 | `calendar_entries` (uma linha por ocorrência no calendário) | Fica para depois que o Meu Pacote estabilizar. Por enquanto as cópias seguem em `meta_details.cal_copies`. |

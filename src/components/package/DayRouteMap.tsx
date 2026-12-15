@@ -14,6 +14,7 @@ import { dayLabel, orderDayItems, timeLabel } from "@/lib/calendar";
 import { isCopy } from "@/lib/calendarCopies";
 import { destOf } from "@/lib/itemKinds";
 import { km } from "@/lib/autoOrganize";
+import { trackedFetch } from "@/lib/browserApi"; // R2a: registra a chamada no painel
 
 declare global {
   interface Window {
@@ -260,7 +261,7 @@ export function DayRouteMap({ days, items, destCity }: Props) {
 
     if (stops.length === 0) {
       // Sem paradas: centraliza no destino
-      fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=pt&format=json`)
+      trackedFetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=pt&format=json`)
         .then((r) => r.json())
         .then((data) => {
           const hit = data?.results?.[0];

@@ -4,6 +4,7 @@
 // (antes estavam no Package.module.css e a lista de sugestões ficava sem estilo).
 import React, { useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { trackedFetch } from "@/lib/browserApi"; // R2a: registra a chamada no painel
 
 type Suggestion = { name: string; street?: string; housenumber?: string; city?: string; state?: string; country?: string; lat: number; lon: number; osm_id?: number; osm_type?: string };
 export type PickedPlace = { address: string; latitude: number; longitude: number; place_id: string };
@@ -29,7 +30,7 @@ export function LocationAutocomplete({ value, placeholder = "Endereço opcional 
       setLoading(true);
       try {
         const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=5&lang=pt`;
-        const response = await fetch(url);
+        const response = await trackedFetch(url);
         const data = await response.json() as { features?: Array<{ properties: Suggestion; geometry: { coordinates: [number, number] } }> };
         if (!cancelled) setSuggestions((data.features || []).map((feature) => ({ ...feature.properties, lon: feature.geometry.coordinates[0], lat: feature.geometry.coordinates[1] })));
       } catch { if (!cancelled) setSuggestions([]); }

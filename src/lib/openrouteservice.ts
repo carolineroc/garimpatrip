@@ -1,4 +1,5 @@
 import 'server-only';
+import { apiFetch, QuotaBlockedError } from '@/lib/apiGate';
 
 export interface ElevationPoint {
   distanceM: number;
@@ -33,7 +34,7 @@ export async function calculateWalkingElevation(
   const url = 'https://api.heigit.org/openrouteservice/v2/directions/foot-walking/geojson';
 
   try {
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -109,6 +110,7 @@ export async function calculateWalkingElevation(
       source: 'openrouteservice',
     };
   } catch (err) {
+    if (err instanceof QuotaBlockedError) throw err; // R2a: a rota mostra o aviso de cota
     console.error('[OpenRouteService] Falha na requisicao:', err);
     return null;
   }
