@@ -6,7 +6,7 @@ Este arquivo é o mapa do banco. Ele é atualizado a cada migração.
 
 | Pasta | Para que serve |
 |---|---|
-| `sql/migrations/` | Todas as mudanças no banco daqui para frente. Um arquivo por mudança, numerado (`000_`, `001_`...). |
+| `sql/migrations/` | Todas as mudanças no banco. Um arquivo por mudança, numerado (`000_`, `001_`...). Rodando todos em ordem num banco vazio, o banco inteiro é recriado. |
 | `sql/_historico/` | SQLs antigos, rodados à mão antes deste controle. **Só para consulta, não rode de novo.** |
 
 ### Aplicar uma migração
@@ -27,61 +27,121 @@ Para criar uma nova, copie `sql/migrations/_MODELO.sql`.
 | Versão | Arquivo | O que faz | Etapa |
 |---|---|---|---|
 | 000 | `000_schema_migrations.sql` | Cria o controle de migrações | D1 |
+| 001 | `001_base_atual.sql` | Registra o núcleo do site e o Radar como estavam em 15/12/2026 e tira das chaves públicas o acesso às funções de manutenção | R1 |
+| 002 | `002_observabilidade.sql` | Acerta `pipeline_runs` e `site_events`, cria `api_calls` e as cotas com bloqueio em 90%, protege as views do Looker | R1 |
+| 003 | `003_destinos_orcamento_cambio.sql` | Cria `destinations`, liga `trips` a ela e passa orçamento e câmbio de `package_items` para colunas próprias | R1 |
 
 ## Tabelas
 
+Legenda de quem usa: **N** = navegador (chave pública + RLS) · **S** = servidor do site na Vercel (service_role) · **R** = robô diário do GitHub Actions · **B** = sincronização com o BigQuery · **G** = Grafana (lê do BigQuery)
+
 ### Núcleo do site
 
-| Tabela | Para que serve | Observação |
+| Tabela | Para que serve | Grava | Lê |
+|---|---|---|---|
+| `profiles` | Usuário: nome, foto, limites de viagens e alertas. Criada pelo gatilho `handle_new_user` no cadastro | N, S | N, B |
+| `trips` | Cada viagem: origem, destino, datas, viajantes, teto. `destination_id` liga ao destino | N | N, B |
+| `package_items` | Itens das 11 áreas do Meu Pacote, incluindo passagens, hospedagem e calendário | N | N |
+| `destinations` | Um destino por linha: país, fuso, moeda, coordenadas e foto. Preenchida na R6 | S | N |
+
+#### `package_items`: orçamento e câmbio
+
+| Coluna | O que guarda |
+|---|---|
+| `estimated_cost`, `final_cost` | Sempre em reais. É o que o orçamento soma. O valor final prevalece; o previsto só conta se o final estiver vazio |
+| `in_budget` | Checkbox "Somar no orçamento". Falso só quando a pessoa desmarca |
+| `estimated_currency`, `estimated_amount_original`, `estimated_fx_rate`, `estimated_fx_date` | Valor previsto como foi digitado, em moeda estrangeira, e a cotação congelada (reais por 1 unidade) |
+| `final_currency`, `final_amount_original`, `final_fx_rate`, `final_fx_date` | O mesmo para o valor final |
+
+**Até a R2**, o site ainda grava esses dados em `meta_details` (`in_budget`, `fx_est`, `fx_fin`). O gatilho `package_items_sync_money` copia de lá para as colunas a cada gravação. Na R2 o site passa a gravar direto nas colunas e o gatilho sai.
+
+Ainda ficam em `meta_details`: dados originais do parceiro (`raw_payload`, `provider`, `result_id`, `source_type`, `category_code`), cópias e notas do calendário (`cal_copies`, `cal_note`), checklist (`doc_key`) e `kind`.
+
+### Radar e robô diário
+
+| Tabela | Para que serve | Grava | Lê |
+|---|---|---|---|
+| `monitored_routes` | As 15 rotas fixas do Radar e as rotas dos alertas | R e RPC `create_route_alert` | N, B |
+| `user_route_alerts` | Alertas de preço de cada usuário | N, só pela RPC `create_route_alert` | N |
+| `price_history` | Histórico de tarifas | R | N, B |
+| `exchange_rates` | Cotações do robô diário | R | ninguém ainda |
+| `dim_calendar` | Dimensão de datas: feriados, férias, temporada | R | N |
+
+### Observabilidade
+
+| Tabela | Para que serve | Grava | Lê |
+|---|---|---|---|
+| `pipeline_runs` | Cada execução do robô: nome, status, duração, registros gravados, erro | R | B |
+| `site_events` | Acessos, buscas, cliques em parceiros (`affiliate_click`), login, roteiros criados ou abandonados, com país, região e cidade | S (a partir da R5) | B, G |
+| `api_calls` | Uma linha por chamada a uma API externa: sucesso, código, tempo, se foi barrada pela cota | S (a partir da R2) | B, G |
+| `api_quota_limits` | Limite gratuito de cada API por minuto, dia ou mês, e o ponto de bloqueio (90%) | à mão, no SQL Editor | S |
+| `api_quota_usage` | Contador de chamadas liberadas e barradas em cada período | função `consume_api_quota` | B, G |
+
+#### Cotas das APIs (conferidas em 14/12/2026)
+
+| API | Limite gratuito | Bloqueio (90%) |
 |---|---|---|
-| `profiles` | Usuário: nome, foto, limites de viagens e alertas | Criada pelo gatilho `handle_new_user` no cadastro |
-| `trips` | Cada viagem: origem, destino, datas, viajantes, teto | Ganha `destination_id` na etapa D4 |
-| `package_items` | Itens das 11 áreas do Meu Pacote, incluindo passagens, hospedagem e calendário | Endereço, coordenadas, datas e horários são colunas próprias. `in_budget` e câmbio viram colunas na etapa D5 |
+| OpenTripMap | 5.000 por dia | 4.500 |
+| Travelpayouts | 600 por minuto | 540 |
+| AwesomeAPI | 100 mil por mês (com chave) | 90 mil |
+| Geoapify | 3.000 por dia | 2.700 |
+| OpenRouteService | 2.000 por dia e 40 por minuto | 1.800 e 36 |
+| Brave (só no computador local) | 1.000 por mês | 900 |
 
-### Radar e engenharia de dados
+Para mudar um limite: `UPDATE public.api_quota_limits SET quota_limit = ... WHERE provider = '...' AND period = '...';`
 
-| Tabela | Para que serve | Quem grava |
-|---|---|---|
-| `monitored_routes` | As 15 rotas fixas do Radar e as rotas dos alertas | Pipeline Python e RPC `create_route_alert` |
-| `user_route_alerts` | Alertas de preço de cada usuário | Site, só pela RPC `create_route_alert` |
-| `price_history` | Histórico de tarifas | Pipeline Python. Expurgo de 60 dias fica para a etapa do Radar |
-| `exchange_rates` | Cotações do pipeline diário | Pipeline Python |
-| `dim_calendar` | Dimensão de datas: feriados, férias, temporada | Pipeline Python |
-| `pipeline_runs` | Execuções do pipeline (FinOps) | Pipeline Python |
-| `site_events` | Acessos, buscas, cliques em parceiros, localidade | Site. Enviada ao BigQuery |
+Uso agora: `SELECT * FROM public.view_api_quota_now;`
 
-`site_events` e `pipeline_runs` foram criadas fora dos SQLs do projeto. A definição delas entra numa migração futura, para o banco poder ser recriado só a partir de `sql/migrations/`.
+### Views
 
-### Com problema (corrigidas nas próximas etapas)
+| View | Para que serve |
+|---|---|
+| `view_api_quota_now` | Uso atual de cada cota |
+| `view_looker_clicks_partners`, `view_looker_searches_ranking`, `view_looker_traffic_regions`, `view_looker_radar_summary`, `view_looker_finops_overview` | Prontas para o Looker Studio e o Power BI |
 
-| Tabela | Problema | Etapa |
-|---|---|---|
-| `api_telemetry_events` | O código envia colunas que ela não tem, e as gravações falham caladas | D2: substituída por `api_calls` |
-| `api_monthly_usage` | Criada, mas o código não usa | D2: substituída por `api_quota_usage` |
-| `api_errors_log` | Criada, mas o código não usa | D2: erro vira chamada com `success = false` em `api_calls` |
-| `discoveries` | Resto da antiga Caixa (`/box`) | D3: renomeada para `_old_discoveries` e página `/box` removida |
-| `schedule_items` | Resto do cronograma antigo | D3: renomeada para `_old_schedule_items` |
+Todas usam `security_invoker`: só quem tem acesso às tabelas (service_role) enxerga os dados.
 
-Tabelas que o código tenta usar mas **não existem**: `api_telemetry`, `api_quotas`, `affiliate_clicks`. Elas vinham de `_historico/02_telemetry_quotas_and_affiliates.sql`, que nunca foi aplicado.
+### Funções que podem ser chamadas pelo site (RPC)
+
+| Função | Quem pode chamar |
+|---|---|
+| `create_route_alert`, `ensure_my_profile` | Usuário logado |
+| `consume_api_quota` | Só o servidor (service_role) |
+| `deactivate_inactive_alerts`, `purge_old_prices`, `purge_inactive_accounts`, `refresh_route_subscribers` | Só o robô e o servidor (service_role) |
+
+### Saem na R2 (ainda existem, ninguém mais deve usar)
+
+| Tabela | Por quê |
+|---|---|
+| `discoveries` | Resto da antiga Caixa (`/box`). A página sai na R2 |
+| `schedule_items` | Resto do cronograma antigo, ainda lido pelo Meu Pacote |
+| `api_telemetry_events`, `api_monthly_usage`, `api_errors_log` | Substituídas por `api_calls` e pelas cotas |
+
+Elas viram `_old_<nome>` e são apagadas 30 dias depois. A função `increment_api_quota` sai junto.
 
 ## Decisões registradas
 
 | Assunto | Decisão |
 |---|---|
 | Cliques em parceiros | Ficam em `site_events` com `event_type = 'affiliate_click'`. Não haverá `affiliate_clicks`. |
-| Página `/box` (antiga Caixa) | Sai do site na etapa D3. |
-| `calendar_entries` (uma linha por ocorrência no calendário) | Fica para depois que o Meu Pacote estabilizar. Por enquanto as cópias seguem em `package_items.meta_details.cal_copies`. |
+| Página `/box` (antiga Caixa) | Sai do site na R2. |
+| `calendar_entries` (uma linha por ocorrência no calendário) | Fica para depois que o Meu Pacote estabilizar. Por enquanto as cópias seguem em `meta_details.cal_copies`. |
 | Tabelas aposentadas | Renomeadas para `_old_<nome>` e apagadas só depois de 30 dias sem problema. |
+| Cotas | Bloqueio em 90% do limite gratuito. Nenhuma API cobra sozinha: passar do limite só faz a API recusar. |
+| Brave Search | Só no computador local. No site online, Wikivoyage e buscas externas. |
 
 ## Plano
 
 | Etapa | O que faz |
 |---|---|
-| D1 | Pastas, `schema_migrations` e este README |
-| D2 | `api_calls` e `api_quota_usage` e correção da telemetria e das cotas no código |
-| D3 | Aposenta `discoveries` e `schedule_items` e remove `/box` |
-| D4 | Tabela `destinations` (fuso, moeda, foto) ligada a `trips` |
-| D5 | `in_budget` e câmbio como colunas em `package_items` e limpeza de `rain_b` |
+| R1 | Migrações 001 a 003 (este arquivo) |
+| R2 | Site usa as tabelas novas: tipos gerados, `api_calls`, cotas reais, colunas de orçamento e câmbio; sai `/box`, `schedule_items` e as tabelas antigas |
+| R3 | Robô e BigQuery: sem corte de 1.000 linhas, histórico diário, cotas no BigQuery |
+| R4 | Grafana: painéis reescritos |
+| R5 | Site registra eventos de uso |
+| R6 | Meu Pacote: sessão, datas, fusos, banner com foto e clima, modo resumido |
+| R7 | Radar |
+| R8 | Testes e onboarding |
 
 ## O que tem em `sql/_historico/`
 
@@ -90,7 +150,7 @@ Tabelas que o código tenta usar mas **não existem**: `api_telemetry`, `api_quo
 | `01_schema.sql` | Esquema inicial: tabelas, RLS, gatilhos, limites e funções | Sim |
 | `02_telemetry_and_brave_quota.sql` | `api_monthly_usage`, `api_telemetry_events` e `increment_api_quota` | Sim |
 | `02_telemetry_quotas_and_affiliates.sql` | `api_quotas`, `api_telemetry`, `affiliate_clicks` | **Não** (as tabelas não existem) |
-| `03_fix_profiles_and_trips.sql` | Correção do gatilho de perfis e `ensure_my_profile` | Provavelmente |
+| `03_fix_profiles_and_trips.sql` | Correção do gatilho de perfis e `ensure_my_profile` | Sim |
 | `04_etapa1b_datas_transporte_hospedagem.sql` | Colunas de datas de transporte e hospedagem | Sim |
 | `05_etapa2a_calendario.sql` | Endereço, coordenadas e colunas do calendário | Sim |
 | `engenharia-de-dados.sql` | `exchange_rates`, teto de contas e limpeza de 60 dias | Sim |
