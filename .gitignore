@@ -19,6 +19,7 @@ __pycache__/
 *.old
 *.bak_v2
 *.bak*
+*.zip
 
 # Chaves de service account do Google Cloud
 garimpatrip-*.json
