@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { createSupabaseServer } from '@/lib/supabase/server';
 
 function safeNext(next: string | null): string {
-  // Só aceita caminhos internos ("/box"), nunca outro site ("//site.com" ou "https://...").
+  // Só aceita caminhos internos ("/package"), nunca outro site ("//site.com" ou "https://...").
   if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return '/';
   return next;
 }

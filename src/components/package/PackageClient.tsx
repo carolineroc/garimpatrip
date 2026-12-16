@@ -13,7 +13,6 @@ import { PackageItemRow } from "@/components/package/PackageItemRow";
 import { AddItemForm } from "@/components/package/AddItemForm"; // Etapa 2b
 import { BudgetArea } from "@/components/package/BudgetArea";
 import { CurrencyRates } from "@/components/package/CurrencyRates";
-import { ConsolidatedTripMap } from "@/components/package/ConsolidatedTripMap";
 import { CALENDAR_CATEGORY_IDS, PACKAGE_AREAS, areaNumber } from "@/lib/categories";
 import { summarizeBudget } from "@/lib/budget";
 import { formatBRL, formatDate, parseMoney } from "@/lib/format";
@@ -21,7 +20,7 @@ import { getTripWindow, hotelsOutsideWindow, nightsWithoutLodging, promptTripDat
 import { isDomesticTrip } from "@/lib/tripScope"; // Etapa 2c4
 import { useRates } from "@/hooks/useRates"; // Etapa 3d
 import { CurrencySelect } from "@/components/package/MoneyInput"; // Etapa 3d
-import { fxColumns, localCurrency, toBRL, tripCurrencies, withFx, type MoneyContext } from "@/lib/currency"; // Etapa 3d; R2b
+import { fxColumns, localCurrency, toBRL, tripCurrencies, type MoneyContext } from "@/lib/currency"; // Etapa 3d; R2c
 import { ChecklistDocuments } from "@/components/package/ChecklistDocuments"; // Etapa 3b (documentos)
 import { isDocItem } from "@/lib/documents"; // Etapa 3b (documentos)
 import { calendarConflicts, calendarDays, dayLabel, timeLimits, timeProblemFor } from "@/lib/calendar"; // Etapa 2d / 2d2 / 2g
@@ -30,7 +29,7 @@ import { AutoOrganizeButton } from "@/components/package/AutoOrganizeButton"; //
 import { DayRouteMap } from "@/components/package/DayRouteMap"; // Etapa 4e
 import { applyCopyChanges, copiesOf, isCopyId, metaWithCopies, newCid, originalId, splitCopyId, withCalendarCopies, type CalCopy } from "@/lib/calendarCopies"; // Etapa 4c
 import type { CalendarActions } from "@/components/package/CalendarControl";
-import type { PackageItem, ScheduleItem } from "@/types";
+import type { PackageItem } from "@/types";
 import styles from "@/styles/Package.module.css";
 
 export function PackageClient({ initialTripId }: { initialTripId?: string }) {
@@ -50,7 +49,6 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
     reload: reloadTrips,
   } = useTrips(supabase, user, initialTripId);
   const [items, setItems] = useState<PackageItem[]>([]);
-  const [schedule, setSchedule] = useState<ScheduleItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [showRates, setShowRates] = useState(false); // Etapa 2c4
   const [drafts, setDrafts] = useState<
@@ -66,25 +64,16 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
   const load = useCallback(async () => {
     if (!supabase || !selectedId) {
       setItems([]);
-      setSchedule([]);
       return;
     }
-    const [pi, si] = await Promise.all([
-      supabase
-        .from("package_items")
-        .select("*")
-        .eq("trip_id", selectedId)
-        .order("created_at"),
-      supabase
-        .from("schedule_items")
-        .select("*")
-        .eq("trip_id", selectedId)
-        .order("day_number")
-        .order("start_time", { nullsFirst: true }),
-    ]);
-    if (pi.error || si.error) setError((pi.error ?? si.error)!.message);
+    // R2c: o cronograma antigo (schedule_items) saiu; o calendário vive em package_items
+    const pi = await supabase
+      .from("package_items")
+      .select("*")
+      .eq("trip_id", selectedId)
+      .order("created_at");
+    if (pi.error) setError(pi.error.message);
     setItems((pi.data ?? []) as PackageItem[]);
-    setSchedule((si.data ?? []) as ScheduleItem[]);
   }, [supabase, selectedId]);
 
   useEffect(() => {
@@ -198,8 +187,8 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
         category_id: categoryId,
         title: draft.title.trim().slice(0, 200),
         estimated_cost: conv.brl ?? 0,
-        ...(isNote ? { notes: draft.detail?.trim() || null, in_budget: false, meta_details: { in_budget: false, note: true } } : {}),
-        ...(conv.fx ? { meta_details: withFx({}, "est", conv.fx), ...fxColumns("est", conv.fx) } : {}), // R2b: também nas colunas
+        ...(isNote ? { notes: draft.detail?.trim() || null, in_budget: false, meta_details: { note: true } } : {}),
+        ...(conv.fx ? fxColumns("est", conv.fx) : {}), // R2c: valor original só nas colunas
       })
       .select("*")
       .single();

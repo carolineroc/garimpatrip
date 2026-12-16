@@ -2,10 +2,9 @@
 // Regra: os campos de preço do banco (estimated_cost / final_cost) ficam SEMPRE em reais,
 // porque é isso que o orçamento soma. Quando a pessoa digita em outra moeda, o valor
 // original, a moeda e a cotação usada ficam nas colunas estimated_* / final_*
-// (R2b; antes ficavam só em meta_details.fx_est / fx_fin, que ainda é gravado até a R2c).
+// (desde a R2c, só nas colunas; o meta_details não guarda mais fx_est / fx_fin).
 // A cotação fica congelada: só é refeita se a pessoa editar o valor ou trocar a moeda.
-import { WORLD_DESTINATIONS_CATALOG } from "@/lib/destinationsCatalog";
-import { isDomesticTrip } from "@/lib/tripScope";
+import { catalogCountry, isDomesticTrip } from "@/lib/tripScope"; // R2c
 import type { PackageItem, Trip } from "@/types";
 
 /** País (como aparece no catálogo de destinos) -> moeda local (ISO 4217). */
@@ -66,19 +65,10 @@ const NORM_COUNTRIES: Record<string, string> = Object.fromEntries(
 /** País do destino (mesma busca no catálogo usada pelo isDomesticTrip). */
 export function destinationCountry(trip?: Pick<Trip, "destination_city" | "destination_iata"> | null): string | null {
   if (!trip) return null;
+  // R2c: catálogo sem os parênteses ("Bali (Denpasar)") e, se preciso, pelo código do aeroporto
+  const fromCatalog = catalogCountry(trip);
+  if (fromCatalog) return fromCatalog;
   const parts = String(trip.destination_city || "").split(",").map((p) => p.trim()).filter(Boolean);
-  const city = norm(parts[0] || "");
-  const code = String(trip.destination_iata || "").toUpperCase();
-  for (const group of WORLD_DESTINATIONS_CATALOG) {
-    for (const c of group.cities) {
-      const sameCity = city && norm(c.name) === city;
-      const sameCode = !city && code && c.code === code;
-      if (sameCity || sameCode) {
-        const country = String(c.subtitle || "").split(",").pop()?.trim() || "";
-        if (country) return country;
-      }
-    }
-  }
   // Ex.: "Orlando, Flórida, Estados Unidos" -> última parte
   for (let i = parts.length - 1; i >= 1; i--) {
     const hit = NORM_COUNTRIES[norm(parts[i])];
@@ -157,7 +147,7 @@ type FxItem = Pick<PackageItem,
   | "estimated_currency" | "estimated_amount_original" | "estimated_fx_rate" | "estimated_fx_date"
   | "final_currency" | "final_amount_original" | "final_fx_rate" | "final_fx_date">;
 
-/** R2b: valor original lido das colunas; null quando a linha ainda não tem as colunas preenchidas. */
+/** Valor original lido das colunas; null quando o valor foi digitado em reais. */
 function fxFromColumns(item: FxItem, which: "est" | "fin"): Partial<FxEntry> | null {
   const c = which === "est"
     ? { currency: item.estimated_currency, amount: item.estimated_amount_original, rate: item.estimated_fx_rate, at: item.estimated_fx_date }
@@ -167,8 +157,7 @@ function fxFromColumns(item: FxItem, which: "est" | "fin"): Partial<FxEntry> | n
 }
 
 export function readFx(item: FxItem, which: "est" | "fin"): FxEntry | null {
-  const meta = (item.meta_details ?? {}) as Record<string, unknown>;
-  const raw = fxFromColumns(item, which) ?? (meta[which === "est" ? "fx_est" : "fx_fin"] as Partial<FxEntry> | undefined);
+  const raw = fxFromColumns(item, which); // R2c: só as colunas
   if (!raw || typeof raw !== "object") return null;
   const { currency, amount, rate, at } = raw;
   if (typeof currency !== "string" || typeof amount !== "number" || typeof rate !== "number") return null;
@@ -200,7 +189,6 @@ export function toBRL(
   return { brl: round2(amount * rate), fx: { currency, amount, rate, at: todayISO() } };
 }
 
-/** meta_details com o valor original atualizado (ou removido, quando o valor é em reais). */
 /** R2b: colunas do valor original (todas vazias quando o valor é em reais). */
 export function fxColumns(which: "est" | "fin", fx: FxEntry | null): Partial<PackageItem> {
   const p = which === "est" ? "estimated" : "final";
@@ -210,12 +198,4 @@ export function fxColumns(which: "est" | "fin", fx: FxEntry | null): Partial<Pac
     [`${p}_fx_rate`]: fx?.rate ?? null,
     [`${p}_fx_date`]: fx?.at || null,
   } as Partial<PackageItem>;
-}
-
-export function withFx(meta: Record<string, unknown>, which: "est" | "fin", fx: FxEntry | null): Record<string, unknown> {
-  const key = which === "est" ? "fx_est" : "fx_fin";
-  const next = { ...meta };
-  if (fx) next[key] = fx;
-  else delete next[key];
-  return next;
 }

@@ -112,20 +112,6 @@ export interface PackageItem {
   created_at: string;
 }
 
-export interface ScheduleItem {
-  id: string;
-  trip_id: string;
-  day_number: number;
-  activity_date: string | null;
-  start_time: string | null;
-  title: string;
-  location_name: string | null;
-  latitude?: number | null;
-  longitude?: number | null;
-  notes: string | null;
-  is_rainy_day_alternative: boolean;
-}
-
 export interface PackageCategory {
   id: number;
   code: CategoryId;

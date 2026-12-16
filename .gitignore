@@ -21,5 +21,10 @@ __pycache__/
 *.bak*
 *.zip
 
+# Scripts de atualização: rodam uma vez no seu computador e não vão para o GitHub (R2c)
+/garimpatrip_*.py
+/corrigir_*.py
+/apagar_*.py
+
 # Chaves de service account do Google Cloud
 garimpatrip-*.json

@@ -32,6 +32,7 @@ Para criar uma nova, copie `sql/migrations/_MODELO.sql`.
 | 003 | `003_destinos_orcamento_cambio.sql` | Cria `destinations`, liga `trips` a ela e passa orçamento e câmbio de `package_items` para colunas próprias | R1 |
 | 004 | `004_cotas_por_hora.sql` | Cotas aceitam limite por hora; cadastra Open-Meteo e Overpass | R2a |
 | 005 | `005_orcamento_cambio_pelo_site.sql` | Site grava orçamento e câmbio direto nas colunas; sai o gatilho temporário da 003 | R2b |
+| 006 | `006_limpeza_r2.sql` | Tira orçamento e câmbio do `meta_details`, aposenta as tabelas antigas (`_old_`) e apaga `increment_api_quota` | R2c |
 
 ## Tabelas
 
@@ -55,7 +56,7 @@ Legenda de quem usa: **N** = navegador (chave pública + RLS) · **S** = servido
 | `estimated_currency`, `estimated_amount_original`, `estimated_fx_rate`, `estimated_fx_date` | Valor previsto como foi digitado, em moeda estrangeira, e a cotação congelada (reais por 1 unidade) |
 | `final_currency`, `final_amount_original`, `final_fx_rate`, `final_fx_date` | O mesmo para o valor final |
 
-**Desde a R2b**, o site grava direto nas colunas e lê delas primeiro. O gatilho `package_items_sync_money` saiu na migração 005. Até a R2c o site também grava em `meta_details` (`in_budget`, `fx_est`, `fx_fin`), por segurança. Na R2c essas chaves saem do `meta_details`.
+**Desde a R2c**, o site grava e lê orçamento e câmbio só nessas colunas. O gatilho `package_items_sync_money` saiu na migração 005 e as chaves `in_budget`, `fx_est` e `fx_fin` saíram do `meta_details` na 006.
 
 Ainda ficam em `meta_details`: dados originais do parceiro (`raw_payload`, `provider`, `result_id`, `source_type`, `category_code`), cópias e notas do calendário (`cal_copies`, `cal_note`), checklist (`doc_key`) e `kind`.
 
@@ -74,7 +75,7 @@ Ainda ficam em `meta_details`: dados originais do parceiro (`raw_payload`, `prov
 | Tabela | Para que serve | Grava | Lê |
 |---|---|---|---|
 | `pipeline_runs` | Cada execução do robô: nome, status, duração, registros gravados, erro | R | B |
-| `site_events` | Acessos, buscas, cliques em parceiros (`affiliate_click`), login, roteiros criados ou abandonados, com país, região e cidade | S (a partir da R5) | B, G |
+| `site_events` | Acessos, buscas, cliques em parceiros (`affiliate_click`), login, roteiros criados ou abandonados, com país, região e cidade | S (cliques em parceiros desde a R2c, pela rota `/api/redirect`; o resto na R5) | B, G |
 | `api_calls` | Uma linha por chamada a uma API externa: sucesso, código, tempo, se foi barrada pela cota. `metadata.origem` diz se a chamada saiu do servidor ou do navegador | S (`src/lib/apiGate.ts`) e N (pela rota `/api/telemetry/api-call`) | B, G |
 | `api_quota_limits` | Limite gratuito de cada API por minuto, dia ou mês, e o ponto de bloqueio (90%) | à mão, no SQL Editor | S |
 | `api_quota_usage` | Contador de chamadas liberadas e barradas em cada período (minuto, hora, dia, mês). Só conta as chamadas do servidor | função `consume_api_quota` | B, G |
@@ -114,7 +115,7 @@ Todas usam `security_invoker`: só quem tem acesso às tabelas (service_role) en
 | `consume_api_quota` | Só o servidor (service_role) |
 | `deactivate_inactive_alerts`, `purge_old_prices`, `purge_inactive_accounts`, `refresh_route_subscribers` | Só o robô e o servidor (service_role) |
 
-### Saem na R2 (ainda existem, ninguém mais deve usar)
+### Aposentadas na R2c (migração 006)
 
 | Tabela | Por quê |
 |---|---|
@@ -122,7 +123,7 @@ Todas usam `security_invoker`: só quem tem acesso às tabelas (service_role) en
 | `schedule_items` | Resto do cronograma antigo, ainda lido pelo Meu Pacote |
 | `api_telemetry_events`, `api_monthly_usage`, `api_errors_log` | Substituídas por `api_calls` e pelas cotas |
 
-Elas viram `_old_<nome>` e são apagadas 30 dias depois. A função `increment_api_quota` sai junto.
+Viraram `_old_<nome>` e podem ser apagadas a partir de 15/01/2027, numa migração nova, se nada der problema. A função `increment_api_quota` saiu na 006.
 
 ## Decisões registradas
 
@@ -136,6 +137,7 @@ Elas viram `_old_<nome>` e são apagadas 30 dias depois. A função `increment_a
 | Tabelas aposentadas | Renomeadas para `_old_<nome>` e apagadas só depois de 30 dias sem problema. |
 | Cotas | Bloqueio em 90% do limite gratuito. Nenhuma API cobra sozinha: passar do limite só faz a API recusar. |
 | Brave Search | Só no computador local. No site online, Wikivoyage e buscas externas. |
+| País e moeda do destino (R2c) | Vêm do catálogo de destinos, comparando o nome sem os parênteses ("Bali" = "Bali (Denpasar)") e, se preciso, o código do aeroporto. Na R6 passam a vir da tabela `destinations`, preenchida com os dados abertos da Travelpayouts (países com moeda, cidades com fuso e aeroportos com voos regulares). |
 
 ## Plano
 
