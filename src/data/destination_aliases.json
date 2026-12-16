@@ -31,7 +31,10 @@
     "lon": -117.919
   },
   {
-    "keywords": ["disney paris", "disneyland paris"],
+    "keywords": [
+      "disney paris",
+      "disneyland paris"
+    ],
     "name": "Paris (Disneyland Paris)",
     "subtitle": "Île-de-France, França",
     "code": "FR",
@@ -40,7 +43,10 @@
     "lon": 2.7758
   },
   {
-    "keywords": ["beto carrero", "beto carrero world"],
+    "keywords": [
+      "beto carrero",
+      "beto carrero world"
+    ],
     "name": "Penha (Beto Carrero World)",
     "subtitle": "Santa Catarina, Brasil",
     "code": "BR",
@@ -49,7 +55,10 @@
     "lon": -48.6186
   },
   {
-    "keywords": ["jalapao", "jalapão"],
+    "keywords": [
+      "jalapao",
+      "jalapão"
+    ],
     "name": "Mateiros (Jalapão)",
     "subtitle": "Tocantins, Brasil",
     "code": "BR",
@@ -58,7 +67,10 @@
     "lon": -46.4211
   },
   {
-    "keywords": ["lencois maranhenses", "lençóis maranhenses"],
+    "keywords": [
+      "lencois maranhenses",
+      "lençóis maranhenses"
+    ],
     "name": "Barreirinhas (Lençóis Maranhenses)",
     "subtitle": "Maranhão, Brasil",
     "code": "BR",
@@ -67,7 +79,9 @@
     "lon": -42.8258
   },
   {
-    "keywords": ["chapada diamantina"],
+    "keywords": [
+      "chapada diamantina"
+    ],
     "name": "Lençóis (Chapada Diamantina)",
     "subtitle": "Bahia, Brasil",
     "code": "BR",
@@ -76,7 +90,9 @@
     "lon": -41.3897
   },
   {
-    "keywords": ["chapada dos veadeiros"],
+    "keywords": [
+      "chapada dos veadeiros"
+    ],
     "name": "Alto Paraíso (Chapada dos Veadeiros)",
     "subtitle": "Goiás, Brasil",
     "code": "BR",
@@ -85,12 +101,29 @@
     "lon": -47.5147
   },
   {
-    "keywords": ["machu picchu", "macchu picchu"],
+    "keywords": [
+      "machu picchu",
+      "macchu picchu"
+    ],
     "name": "Cusco (Machu Picchu)",
     "subtitle": "Cusco, Peru",
     "code": "PE",
     "label": "Cusco (Machu Picchu), Peru (CUZ)",
     "lat": -13.1631,
     "lon": -72.545
+  },
+  {
+    "keywords": [
+      "chapada das mesas",
+      "parque nacional da chapada das mesas",
+      "carolina maranhao",
+      "carolina maranhão"
+    ],
+    "name": "Carolina (Chapada das Mesas)",
+    "subtitle": "Maranhão, Brasil",
+    "code": "BR",
+    "label": "Carolina (Chapada das Mesas), Maranhão, Brasil (IMP)",
+    "lat": -7.3336,
+    "lon": -47.4697
   }
 ]

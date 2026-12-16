@@ -33,6 +33,7 @@ Para criar uma nova, copie `sql/migrations/_MODELO.sql`.
 | 004 | `004_cotas_por_hora.sql` | Cotas aceitam limite por hora; cadastra Open-Meteo e Overpass | R2a |
 | 005 | `005_orcamento_cambio_pelo_site.sql` | Site grava orçamento e câmbio direto nas colunas; sai o gatilho temporário da 003 | R2b |
 | 006 | `006_limpeza_r2.sql` | Tira orçamento e câmbio do `meta_details`, aposenta as tabelas antigas (`_old_`) e apaga `increment_api_quota` | R2c |
+| 007 | `007_cotas_geonames.sql` | Cadastra os limites do GeoNames, que passa a fazer a busca de destino | R2d |
 
 ## Tabelas
 
@@ -89,6 +90,7 @@ Ainda ficam em `meta_details`: dados originais do parceiro (`raw_payload`, `prov
 | AwesomeAPI | 100 mil por mês (com chave) | 90 mil |
 | Geoapify | 3.000 por dia | 2.700 |
 | OpenRouteService | 2.000 por dia e 40 por minuto | 1.800 e 36 |
+| GeoNames (busca de destino) | 1.000 por hora e 10.000 por dia | 900 e 9.000 |
 | Open-Meteo (servidor) | 10.000 por dia, 5.000 por hora e 600 por minuto, só uso não comercial | 9.000, 4.500 e 540 |
 | Overpass (terminais de balsa) | Sem número oficial para apps; cerca de 100 por dia | 90 |
 | Photon, Wikipedia, Wikivoyage, ExchangeRate-API, autocompletar da Travelpayouts | Não publicam limite | só contadas |

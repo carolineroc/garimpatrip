@@ -4,7 +4,7 @@ import { summarizeBudget } from '@/lib/budget';
 import { computeRadarStats, buildHolidayChart } from '@/lib/radar';
 import { extractIata, cityName } from '@/lib/iata';
 import { parseMoney } from '@/lib/format';
-import { DEFAULT_PACKAGE_CATEGORY, PACKAGE_CATEGORIES } from '@/lib/categories';
+import { DEFAULT_PACKAGE_CATEGORY, PACKAGE_CATEGORIES, areaNumber } from '@/lib/categories';
 import type { PackageItem, PriceRecord } from '@/types';
 
 const item = (p: Partial<PackageItem>): PackageItem => ({
@@ -67,12 +67,13 @@ describe('textos digitados', () => {
   });
 });
 
-describe('10 áreas do pacote', () => {
-  it('tem exatamente 10 áreas numeradas de 1 a 10', () => {
-    expect(PACKAGE_CATEGORIES.map((c) => c.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+describe('11 áreas do pacote', () => {
+  it('tem exatamente 11 áreas (ids 1 a 11)', () => {
+    expect(PACKAGE_CATEGORIES.map((c) => c.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
   });
 
-  it('ideias da web vão para Passeios por padrão', () => {
-    expect(DEFAULT_PACKAGE_CATEGORY.web_idea).toBe(3);
+  it('Guias de Viagem & Garimpo na Web vão para a área 9 (Dicas de Roteiro & Guias)', () => {
+    expect(DEFAULT_PACKAGE_CATEGORY.web_idea).toBe(11);
+    expect(areaNumber(DEFAULT_PACKAGE_CATEGORY.web_idea)).toBe(9);
   });
 });

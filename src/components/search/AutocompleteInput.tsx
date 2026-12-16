@@ -28,6 +28,7 @@ export function AutocompleteInput({
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
+  const [notice, setNotice] = useState<string | null>(null); // R2d: aviso da busca (ex.: limite do GeoNames)
   const isSelectingRef = useRef(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
@@ -60,6 +61,7 @@ export function AutocompleteInput({
     // Começa a sugerir com 2 caracteres, incluindo siglas de estados.
     if (trimmed.length < 2) {
       setSuggestions([]);
+      setNotice(null);
       setLoading(false);
       setIsOpen(false);
       return;
@@ -74,8 +76,10 @@ export function AutocompleteInput({
         if (res.ok) {
           const data = await res.json();
           const items = data.results || [];
+          const aviso = typeof data.notice === "string" ? data.notice : null;
           setSuggestions(items);
-          setIsOpen(items.length > 0);
+          setNotice(aviso);
+          setIsOpen(items.length > 0 || !!aviso);
           setSelectedIndex(-1);
         }
       } catch {
@@ -148,8 +152,13 @@ export function AutocompleteInput({
 
       {loading && <Loader2 size={16} className={styles.spinner} />}
 
-      {isOpen && suggestions.length > 0 && (
+      {isOpen && (suggestions.length > 0 || notice) && (
         <ul className={styles.dropdown} role="listbox">
+          {suggestions.length === 0 && notice && (
+            <li className={styles.item} aria-live="polite">
+              <span className={styles.itemSub}>{notice}</span>
+            </li>
+          )}
           {suggestions.map((item, idx) => (
             <li
               key={item.id}
@@ -167,8 +176,10 @@ export function AutocompleteInput({
                 </span>
                 <div className={styles.itemText}>
                   <span className={styles.itemName}>{item.name}</span>
-                  {item.subtitle && (
-                    <span className={styles.itemSub}>{item.subtitle}</span>
+                  {(item.kind || item.subtitle) && (
+                    <span className={styles.itemSub}>
+                      {[item.kind, item.subtitle].filter(Boolean).join(" · ")}
+                    </span>
                   )}
                 </div>
               </div>

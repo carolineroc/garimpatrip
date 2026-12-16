@@ -83,6 +83,7 @@ npm run build     # build de produção
 |---|---|
 | `TRAVELPAYOUTS_API_KEY` e `TRAVELPAYOUTS_MARKER` | https://www.travelpayouts.com → Perfil → **API token**; o *marker* é o seu ID de afiliado |
 | `GEOAPIFY_API_KEY` | https://myprojects.geoapify.com → criar projeto → API key |
+| `GEONAMES_USERNAME` | https://www.geonames.org → Account → criar conta → em manageaccount clicar em **enable ws account** (busca de destino) |
 | `OPENTRIPMAP_API_KEY` | https://dev.opentripmap.org → Get API key |
 | `BRAVE_SEARCH_API_KEY` | https://api-dashboard.search.brave.com → plano Free → API Keys |
 | `NEXT_PUBLIC_LOOKER_STUDIO_URL` | Link de compartilhamento do seu relatório no Looker Studio |

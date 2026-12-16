@@ -18,6 +18,8 @@ const HOSTS: Record<string, string> = {
   "api.heigit.org": "openrouteservice",
   "api.openrouteservice.org": "openrouteservice",
   "photon.komoot.io": "photon",
+  "secure.geonames.org": "geonames", // R2d: busca de destino
+  "api.geonames.org": "geonames",
   "api.search.brave.com": "brave",
 };
 
