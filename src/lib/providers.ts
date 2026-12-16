@@ -266,7 +266,8 @@ export async function searchFlights(
           return '"Cabrobó" não possui aeroporto comercial próprio. Recomendamos voar até Petrolina (PNZ), Juazeiro do Norte (JDO) ou Recife (REC) e seguir de ônibus ou transfer.';
         if (norm.includes("paraty"))
           return '"Paraty" não possui aeroporto comercial. Recomendamos voar até o Rio de Janeiro (GIG/SDU) ou São Paulo (GRU/CGH) e seguir de ônibus ou transfer pela Rio-Santos.';
-        return `"${cleanDest}" não possui aeroporto com voos comerciais regulares. Recomendamos voar até o polo ou capital mais próxima e seguir de ônibus ou transfer (veja as opções abaixo).`;
+        // Não dá para afirmar que o lugar não tem aeroporto: só que não foi encontrado
+        return `Não encontramos um aeroporto para "${cleanDest}". Confira a grafia ou digite a sigla do aeroporto (ex.: DPS para Bali). Se o lugar não tiver aeroporto, pesquise voos até a cidade grande mais próxima.`;
       })(),
       fallbackUrls: {
         google: googleVoosUrl,

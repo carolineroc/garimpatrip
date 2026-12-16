@@ -255,7 +255,7 @@ export function getAirportAndHubInfo(destination: string): HubInfo {
 
   return {
     hasAirport: false,
-    notice: `"${clean}" não possui aeroporto com voos comerciais regulares diretos. Recomendamos pesquisar voos até a capital ou aeroporto polo mais próximo da região e seguir de ônibus, transfer ou carro (veja as opções terrestres abaixo).`,
+    notice: `Não encontramos um aeroporto para "${clean}". Confira a grafia ou digite a sigla do aeroporto (ex.: DPS para Bali).`,
   };
 }
 
@@ -274,28 +274,38 @@ export async function resolveIata(
   if (selectedCity.length < 2) return null;
 
   try {
-    const url = `https://autocomplete.travelpayouts.com/places2?term=${encodeURIComponent(selectedCity)}&locale=pt&types[]=city&types[]=airport`;
-    const res = await fetcher(url, { next: { revalidate: 86400 } } as RequestInit);
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      code?: string;
-      name?: string;
-      type?: string;
-    }[];
-    const norm = (value: string) =>
-      value
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase()
-        .trim();
-    const exact = data.find(
-      (item) => item.name && norm(item.name) === norm(selectedCity),
-    );
-    const code = exact?.code;
-    return code && /^[A-Z]{3}$/.test(code) ? code : null;
+    // Procura em português e, se não achar, em inglês: a Travelpayouts chama
+    // Denpasar de "Dempassar Bali" em português e de "Denpasar (Bali)" em inglês.
+    for (const locale of ["pt", "en"]) {
+      const url = `https://autocomplete.travelpayouts.com/places2?term=${encodeURIComponent(selectedCity)}&locale=${locale}&types[]=city&types[]=airport`;
+      const res = await fetcher(url, { next: { revalidate: 86400 } } as RequestInit);
+      if (!res.ok) continue;
+      const data = (await res.json()) as { code?: string; name?: string; type?: string }[];
+      if (!Array.isArray(data)) continue;
+      const hit = data.find((item) => item.name && sameCityName(item.name, selectedCity));
+      if (hit?.code && /^[A-Z]{3}$/.test(hit.code)) return hit.code;
+    }
+    return null;
   } catch {
     return null;
   }
+}
+
+/**
+ * O nome devolvido pela Travelpayouts é a cidade digitada? Aceita:
+ * - igual ("Recife" = "Recife");
+ * - começando pela cidade ("Dempassar" -> "Dempassar Bali", "Denpasar" -> "Denpasar (Bali)");
+ * - terminando pela cidade ("Bariloche" -> "San Carlos de Bariloche", "Bali" -> "Denpasar (Bali)").
+ * Recusa resultados aproximados, como Bangkok para "Macaé" ou Balikpapan para "Bali".
+ */
+export function sameCityName(returned: string, typed: string): boolean {
+  const n = (v: string) => normalizeText(v).replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
+  const r = n(returned);
+  const t = n(typed);
+  if (!t) return false;
+  if (r === t || r.startsWith(`${t} `) || r.endsWith(` ${t}`)) return true; // "San Carlos de Bariloche"
+  const words = r.split(" ");
+  return words.length >= 2 && words.slice(1).join(" ") === t;
 }
 // export function cleanCity(input: string): string {
 //   if (!input) return "";

@@ -21,7 +21,7 @@ import { getTripWindow, hotelsOutsideWindow, nightsWithoutLodging, promptTripDat
 import { isDomesticTrip } from "@/lib/tripScope"; // Etapa 2c4
 import { useRates } from "@/hooks/useRates"; // Etapa 3d
 import { CurrencySelect } from "@/components/package/MoneyInput"; // Etapa 3d
-import { localCurrency, toBRL, tripCurrencies, withFx, type MoneyContext } from "@/lib/currency"; // Etapa 3d
+import { fxColumns, localCurrency, toBRL, tripCurrencies, withFx, type MoneyContext } from "@/lib/currency"; // Etapa 3d; R2b
 import { ChecklistDocuments } from "@/components/package/ChecklistDocuments"; // Etapa 3b (documentos)
 import { isDocItem } from "@/lib/documents"; // Etapa 3b (documentos)
 import { calendarConflicts, calendarDays, dayLabel, timeLimits, timeProblemFor } from "@/lib/calendar"; // Etapa 2d / 2d2 / 2g
@@ -198,8 +198,8 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
         category_id: categoryId,
         title: draft.title.trim().slice(0, 200),
         estimated_cost: conv.brl ?? 0,
-        ...(isNote ? { notes: draft.detail?.trim() || null, meta_details: { in_budget: false, note: true } } : {}),
-        ...(conv.fx ? { meta_details: withFx({}, "est", conv.fx) } : {}),
+        ...(isNote ? { notes: draft.detail?.trim() || null, in_budget: false, meta_details: { in_budget: false, note: true } } : {}),
+        ...(conv.fx ? { meta_details: withFx({}, "est", conv.fx), ...fxColumns("est", conv.fx) } : {}), // R2b: também nas colunas
       })
       .select("*")
       .single();

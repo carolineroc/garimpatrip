@@ -99,6 +99,16 @@ export interface PackageItem {
   cal_time?: string | null;
   cal_duration_min?: number | null;
   cal_order?: number | null;
+  // R2b: orçamento e câmbio em colunas próprias (antes só no meta_details)
+  in_budget?: boolean | null;
+  estimated_currency?: string | null;
+  estimated_amount_original?: number | null;
+  estimated_fx_rate?: number | null;
+  estimated_fx_date?: string | null;
+  final_currency?: string | null;
+  final_amount_original?: number | null;
+  final_fx_rate?: number | null;
+  final_fx_date?: string | null;
   created_at: string;
 }
 

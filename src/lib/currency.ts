@@ -1,7 +1,8 @@
 // Etapa 3d: moedas do pacote.
 // Regra: os campos de preço do banco (estimated_cost / final_cost) ficam SEMPRE em reais,
 // porque é isso que o orçamento soma. Quando a pessoa digita em outra moeda, o valor
-// original, a moeda e a cotação usada ficam em meta_details (fx_est / fx_fin).
+// original, a moeda e a cotação usada ficam nas colunas estimated_* / final_*
+// (R2b; antes ficavam só em meta_details.fx_est / fx_fin, que ainda é gravado até a R2c).
 // A cotação fica congelada: só é refeita se a pessoa editar o valor ou trocar a moeda.
 import { WORLD_DESTINATIONS_CATALOG } from "@/lib/destinationsCatalog";
 import { isDomesticTrip } from "@/lib/tripScope";
@@ -151,9 +152,23 @@ export const BRL_ONLY: MoneyContext = { currencies: ["BRL"], rates: {} };
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Lê o valor original de um campo de preço, se ele ainda corresponde ao valor em reais gravado. */
-export function readFx(item: Pick<PackageItem, "meta_details" | "estimated_cost" | "final_cost">, which: "est" | "fin"): FxEntry | null {
+type FxItem = Pick<PackageItem,
+  | "meta_details" | "estimated_cost" | "final_cost"
+  | "estimated_currency" | "estimated_amount_original" | "estimated_fx_rate" | "estimated_fx_date"
+  | "final_currency" | "final_amount_original" | "final_fx_rate" | "final_fx_date">;
+
+/** R2b: valor original lido das colunas; null quando a linha ainda não tem as colunas preenchidas. */
+function fxFromColumns(item: FxItem, which: "est" | "fin"): Partial<FxEntry> | null {
+  const c = which === "est"
+    ? { currency: item.estimated_currency, amount: item.estimated_amount_original, rate: item.estimated_fx_rate, at: item.estimated_fx_date }
+    : { currency: item.final_currency, amount: item.final_amount_original, rate: item.final_fx_rate, at: item.final_fx_date };
+  if (c.currency == null || c.amount == null || c.rate == null) return null;
+  return { currency: String(c.currency).trim(), amount: Number(c.amount), rate: Number(c.rate), at: c.at ? String(c.at).slice(0, 10) : "" };
+}
+
+export function readFx(item: FxItem, which: "est" | "fin"): FxEntry | null {
   const meta = (item.meta_details ?? {}) as Record<string, unknown>;
-  const raw = meta[which === "est" ? "fx_est" : "fx_fin"] as Partial<FxEntry> | undefined;
+  const raw = fxFromColumns(item, which) ?? (meta[which === "est" ? "fx_est" : "fx_fin"] as Partial<FxEntry> | undefined);
   if (!raw || typeof raw !== "object") return null;
   const { currency, amount, rate, at } = raw;
   if (typeof currency !== "string" || typeof amount !== "number" || typeof rate !== "number") return null;
@@ -186,6 +201,17 @@ export function toBRL(
 }
 
 /** meta_details com o valor original atualizado (ou removido, quando o valor é em reais). */
+/** R2b: colunas do valor original (todas vazias quando o valor é em reais). */
+export function fxColumns(which: "est" | "fin", fx: FxEntry | null): Partial<PackageItem> {
+  const p = which === "est" ? "estimated" : "final";
+  return {
+    [`${p}_currency`]: fx?.currency ?? null,
+    [`${p}_amount_original`]: fx?.amount ?? null,
+    [`${p}_fx_rate`]: fx?.rate ?? null,
+    [`${p}_fx_date`]: fx?.at || null,
+  } as Partial<PackageItem>;
+}
+
 export function withFx(meta: Record<string, unknown>, which: "est" | "fin", fx: FxEntry | null): Record<string, unknown> {
   const key = which === "est" ? "fx_est" : "fx_fin";
   const next = { ...meta };

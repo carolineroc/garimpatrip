@@ -11,9 +11,9 @@ import { LocationAutocomplete } from '@/components/package/LocationAutocomplete'
 import { ItemDetails } from '@/components/package/ItemDetails'; // Etapa 2b
 import { hasDetails } from '@/lib/itemKinds';
 import { CalendarControl, type CalendarActions } from '@/components/package/CalendarControl'; // Etapa 2d
-import { inBudget } from '@/lib/budget'; // Etapa 3a (checkbox)
+import { budgetPatch, inBudget } from '@/lib/budget'; // Etapa 3a (checkbox); R2b
 import { MoneyInput } from '@/components/package/MoneyInput'; // Etapa 3d
-import { BRL_ONLY, readFx, withFx, type FxEntry, type MoneyContext } from '@/lib/currency'; // Etapa 3d
+import { BRL_ONLY, fxColumns, readFx, withFx, type FxEntry, type MoneyContext } from '@/lib/currency'; // Etapa 3d
 import { formatBRL } from '@/lib/format'; // Etapa 3d
 
 interface Props {
@@ -83,19 +83,23 @@ export function PackageItemRow({ item, onUpdate, onDelete, calendar, money = BRL
     if (ok === false) (which === 'start' ? setStartAt : setEndAt)(toInput(prev));
   };
 
-  // Etapa 3a (checkbox): checkbox "Somar no orçamento" (guardado em meta_details.in_budget)
+  // Etapa 3a (checkbox): checkbox "Somar no orçamento" (R2b: coluna in_budget)
   const meta = (item.meta_details ?? {}) as Record<string, unknown>;
   const hasValue = Number(item.estimated_cost ?? 0) > 0 || Number(item.final_cost ?? 0) > 0;
   const counted = hasValue && inBudget(item);
-  const setCounted = (v: boolean) => onUpdate(item.id, { meta_details: { ...meta, in_budget: v } });
+  const setCounted = (v: boolean) => onUpdate(item.id, budgetPatch(meta, v));
   /** Grava um valor; se o item estava sem valor e agora tem, marca "Somar no orçamento". */
   // Etapa 3d: também grava o valor original em outra moeda (fx_est / fx_fin) ou o apaga
   const saveCost = (patch: Partial<PackageItem>, which?: 'est' | 'fin', fx?: FxEntry | null) => {
     const next = { estimated_cost: item.estimated_cost, final_cost: item.final_cost, ...patch };
     const nowHasValue = Number(next.estimated_cost ?? 0) > 0 || Number(next.final_cost ?? 0) > 0;
     let nextMeta: Record<string, unknown> | null = which ? withFx(meta, which, fx ?? null) : null;
-    if (!hasValue && nowHasValue) nextMeta = { ...(nextMeta ?? meta), in_budget: true };
-    return onUpdate(item.id, nextMeta ? { ...patch, meta_details: nextMeta } : patch);
+    let extra: Partial<PackageItem> = which ? fxColumns(which, fx ?? null) : {}; // R2b
+    if (!hasValue && nowHasValue) {
+      nextMeta = { ...(nextMeta ?? meta), in_budget: true };
+      extra = { ...extra, in_budget: true };
+    }
+    return onUpdate(item.id, nextMeta ? { ...patch, ...extra, meta_details: nextMeta } : { ...patch, ...extra });
   };
 
   // Etapa 3d: Câmbio & Moedas guarda só lembretes (título + detalhe), sem valor

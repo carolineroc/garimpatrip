@@ -10,7 +10,7 @@ import { AREA_FORM_TEXT, TRANSPORT_KINDS, kindOption, normalizeUrl, type Transpo
 import type { PackageItem } from '@/types';
 import { toast } from 'sonner'; // Etapa 3d
 import { CurrencySelect } from '@/components/package/MoneyInput'; // Etapa 3d
-import { BRL_ONLY, toBRL, withFx, type MoneyContext } from '@/lib/currency'; // Etapa 3d
+import { BRL_ONLY, fxColumns, toBRL, withFx, type MoneyContext } from '@/lib/currency'; // Etapa 3d; R2b
 import styles from '@/styles/Package.module.css';
 
 type Place = { address: string; latitude: number; longitude: number; place_id: string };
@@ -69,6 +69,7 @@ export function AddItemForm({ categoryId, onAdd, money = BRL_ONLY }: Props) {
       external_url: normalizeUrl(url),
       notes: notes.trim() || null,
       meta_details: meta,
+      ...(conv.fx ? fxColumns('est', conv.fx) : {}), // R2b: valor original também nas colunas
     };
     if (addressLabel && place) Object.assign(payload, place);
     setSaving(true);

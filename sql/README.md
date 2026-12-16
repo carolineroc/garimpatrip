@@ -31,6 +31,7 @@ Para criar uma nova, copie `sql/migrations/_MODELO.sql`.
 | 002 | `002_observabilidade.sql` | Acerta `pipeline_runs` e `site_events`, cria `api_calls` e as cotas com bloqueio em 90%, protege as views do Looker | R1 |
 | 003 | `003_destinos_orcamento_cambio.sql` | Cria `destinations`, liga `trips` a ela e passa orçamento e câmbio de `package_items` para colunas próprias | R1 |
 | 004 | `004_cotas_por_hora.sql` | Cotas aceitam limite por hora; cadastra Open-Meteo e Overpass | R2a |
+| 005 | `005_orcamento_cambio_pelo_site.sql` | Site grava orçamento e câmbio direto nas colunas; sai o gatilho temporário da 003 | R2b |
 
 ## Tabelas
 
@@ -54,7 +55,7 @@ Legenda de quem usa: **N** = navegador (chave pública + RLS) · **S** = servido
 | `estimated_currency`, `estimated_amount_original`, `estimated_fx_rate`, `estimated_fx_date` | Valor previsto como foi digitado, em moeda estrangeira, e a cotação congelada (reais por 1 unidade) |
 | `final_currency`, `final_amount_original`, `final_fx_rate`, `final_fx_date` | O mesmo para o valor final |
 
-**Até a R2**, o site ainda grava esses dados em `meta_details` (`in_budget`, `fx_est`, `fx_fin`). O gatilho `package_items_sync_money` copia de lá para as colunas a cada gravação. Na R2 o site passa a gravar direto nas colunas e o gatilho sai.
+**Desde a R2b**, o site grava direto nas colunas e lê delas primeiro. O gatilho `package_items_sync_money` saiu na migração 005. Até a R2c o site também grava em `meta_details` (`in_budget`, `fx_est`, `fx_fin`), por segurança. Na R2c essas chaves saem do `meta_details`.
 
 Ainda ficam em `meta_details`: dados originais do parceiro (`raw_payload`, `provider`, `result_id`, `source_type`, `category_code`), cópias e notas do calendário (`cal_copies`, `cal_note`), checklist (`doc_key`) e `kind`.
 
