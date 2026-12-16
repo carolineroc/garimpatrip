@@ -163,25 +163,32 @@ export async function GET(req: Request) {
     }
   }
 
-  // 3. R2d: lugares via GeoNames (cidades, distritos, ilhas, praias, serras, parques, lagos...).
+  // 3. R2d/R2e: lugares via GeoNames (cidades, distritos, ilhas, praias, serras, parques, estados...).
   //    Passa pelo servidor (apiGate): conta na cota e bloqueia em 90% (900/hora ou 9.000/dia).
   //    A mesma busca fica 1 dia no cache e não gasta crédito de novo.
+  //    R2e: com 3 letras ou mais, faz também a busca pelo nome exato (sem preferência pelo Brasil),
+  //    que aparece primeiro. Assim "Bali" mostra Bali, Indonésia antes de Balisa e Baliza.
+  //    Isso usa 2 créditos por busca em vez de 1.
   let notice: string | undefined;
   const geonamesUser = process.env.GEONAMES_USERNAME;
   if (!geonamesUser) {
     console.warn("GEONAMES_USERNAME não configurado: a busca de destino mostra só siglas e apelidos.");
   } else {
-    try {
+    const buscar = async (modo: "exato" | "comeca"): Promise<GeoNamesItem[]> => {
       const params = new URLSearchParams({
-        name_startsWith: term,
-        maxRows: "30",
+        maxRows: modo === "exato" ? "10" : "30",
         lang: "pt",
-        countryBias: "BR",
         orderby: "relevance",
         isNameRequired: "true",
         style: "MEDIUM",
         username: geonamesUser,
       });
+      if (modo === "exato") {
+        params.set("name_equals", term);
+      } else {
+        params.set("name_startsWith", term);
+        params.set("countryBias", "BR");
+      }
       for (const fc of GEONAMES_CLASSES) params.append("featureClass", fc);
       const url = `https://secure.geonames.org/searchJSON?${params.toString()}`;
       const res = await apiFetch(
@@ -192,46 +199,57 @@ export async function GET(req: Request) {
         },
         { destination: term },
       );
+      if (!res.ok) return [];
+      const data = await res.json();
+      // O GeoNames responde erro com HTTP 200 e um campo "status"
+      if (data?.status) {
+        const code = Number(data.status.value);
+        console.error(`GeoNames: ${data.status.message} (código ${code})`);
+        if (code === 18 || code === 19 || code === 20) notice = AVISO_LIMITE;
+      }
+      return Array.isArray(data?.geonames) ? data.geonames : [];
+    };
 
-      if (res.ok) {
-        const data = await res.json();
-        // O GeoNames responde erro com HTTP 200 e um campo "status"
-        if (data?.status) {
-          const code = Number(data.status.value);
-          console.error(`GeoNames: ${data.status.message} (código ${code})`);
-          if (code === 18 || code === 19 || code === 20) notice = AVISO_LIMITE;
-        }
-        const items: GeoNamesItem[] = Array.isArray(data?.geonames) ? data.geonames : [];
+    try {
+      const [exatos, comeca] = await Promise.all([
+        term.length >= 3 ? buscar("exato") : Promise.resolve([] as GeoNamesItem[]),
+        buscar("comeca"),
+      ]);
+      // nome exato primeiro; depois os que começam com o texto digitado
+      const exatosFiltrados = exatos.filter((i) => normalizeText(i.name || "") === normTerm);
+      const items = [...exatosFiltrados, ...comeca];
 
-        for (const item of items) {
-          const kind = geonamesKind(item.fcl, item.fcode);
-          if (!kind || !item.name) continue;
+      for (const item of items) {
+        const kind = geonamesKind(item.fcl, item.fcode);
+        if (!kind || !item.name) continue;
 
-          const name = item.name;
-          const state = item.adminName1 || "";
-          const country = item.countryName || "";
-          const countryCode = item.countryCode || "";
-          const subtitle = [state, country].filter(Boolean).join(", ");
-          const label = subtitle ? `${name}, ${subtitle}` : name;
+        const name = item.name;
+        const stateRaw = item.adminName1 || "";
+        // Bali (ilha) fica na província de Bali: mostra "Bali, Indonésia" e não "Bali, Bali, Indonésia"
+        const state = normalizeText(stateRaw) === normalizeText(name) ? "" : stateRaw;
+        const country = item.countryName || "";
+        const countryCode = item.countryCode || "";
+        const subtitle = [state, country].filter(Boolean).join(", ");
+        const label = subtitle ? `${name}, ${subtitle}` : name;
 
-          const dedupeKey = `${name.toLowerCase()}_${state.toLowerCase()}_${countryCode.toLowerCase()}`;
-          if (seen.has(dedupeKey) || seen.has(label.toLowerCase())) continue;
-          seen.add(dedupeKey);
+        const dedupeKey = `${name.toLowerCase()}_${stateRaw.toLowerCase()}_${countryCode.toLowerCase()}`;
+        if (seen.has(dedupeKey) || seen.has(label.toLowerCase())) continue;
+        seen.add(dedupeKey);
+        seen.add(label.toLowerCase());
 
-          results.push({
-            id: `gn-${item.geonameId}`,
-            name,
-            subtitle,
-            code: countryCode,
-            type: "city",
-            label,
-            lat: Number(item.lat),
-            lon: Number(item.lng),
-            kind,
-          });
+        results.push({
+          id: `gn-${item.geonameId}`,
+          name,
+          subtitle,
+          code: countryCode,
+          type: "city",
+          label,
+          lat: Number(item.lat),
+          lon: Number(item.lng),
+          kind,
+        });
 
-          if (results.length >= 8) break;
-        }
+        if (results.length >= 10) break;
       }
     } catch (err) {
       if (err instanceof QuotaBlockedError) {
@@ -263,14 +281,16 @@ interface GeoNamesItem {
 const AVISO_LIMITE =
   "A busca de lugares chegou ao limite desta hora. Tente de novo em alguns minutos.";
 
-// P = cidades e vilas, T = relevo (ilhas, praias, serras...), L = parques e regiões, H = água
-const GEONAMES_CLASSES = ["P", "T", "L", "H"];
+// P = cidades e vilas, T = relevo (ilhas, praias, serras...), L = parques e regiões, H = água,
+// A = divisões (R2e: só estados e províncias, como Bali)
+const GEONAMES_CLASSES = ["P", "T", "L", "H", "A"];
 
 // Cidades e vilas que não existem mais ficam de fora
 const PPL_FORA = new Set(["PPLH", "PPLQ", "PPLW", "PPLCH"]);
 
 // Só estes tipos de relevo, parque e água entram (o resto, como riachos e poços, fica de fora)
 const GEONAMES_KINDS: Record<string, string> = {
+  ADM1: "Estado/Província", // R2e
   ISL: "Ilha", ISLS: "Ilhas", ISLET: "Ilhota", ATOL: "Atol", ARCH: "Arquipélago",
   BCH: "Praia", BCHS: "Praias",
   MT: "Montanha", MTS: "Serra", RDGE: "Serra", PK: "Pico", PKS: "Picos",

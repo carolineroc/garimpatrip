@@ -23,6 +23,7 @@ import type {
 } from "@/types";
 import { cityName, cleanCity, slugifyCity, resolveIata } from "@/lib/iata";
 import { apiFetch, apiJson } from "@/lib/apiGate";
+import { currentDestinationPoint } from "@/lib/destinationPoint";
 
 const TIMEOUT_MS = 10_000;
 
@@ -109,6 +110,9 @@ export interface GeoPoint {
 //   return null;
 // }
 async function geocode(text: string): Promise<GeoPoint | null> {
+  // R2e: se a pessoa escolheu o lugar na lista, usa as coordenadas dele
+  const escolhido = currentDestinationPoint();
+  if (escolhido) return escolhido;
   const key = process.env.GEOAPIFY_API_KEY;
   const clean = cleanCity(text);
   if (clean.length < 2) return null;
@@ -486,9 +490,13 @@ export async function searchTours(
 
   try {
     // Usar idioma 'en' pois 'pt' causa HTTP 400 na OpenTripMap
-    const geo = await getJson<{ lat?: number; lon?: number; status?: string }>(
-      `https://api.opentripmap.com/0.1/en/places/geoname?name=${encodeURIComponent(clean)}&apikey=${key}`,
-    );
+    // R2e: se a pessoa escolheu o lugar na lista, usa as coordenadas dele
+    const escolhido = currentDestinationPoint();
+    const geo = escolhido
+      ? { lat: escolhido.lat, lon: escolhido.lon }
+      : await getJson<{ lat?: number; lon?: number; status?: string }>(
+          `https://api.opentripmap.com/0.1/en/places/geoname?name=${encodeURIComponent(clean)}&apikey=${key}`,
+        );
 
     if (geo.lat === undefined || geo.lon === undefined) {
       return {

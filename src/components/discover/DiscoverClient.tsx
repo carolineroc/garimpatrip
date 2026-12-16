@@ -35,6 +35,8 @@ import { promptTripDates } from "@/lib/tripDates";
 import { airportFor } from "@/lib/airports"; // Etapa 2c4
 import type { SearchResponse, SearchResult } from "@/types";
 import styles from "@/styles/Discover.module.css";
+import { coordsFor } from "@/lib/placeCoords";
+import { getVisitorOrigin } from "@/lib/visitorOrigin";
 
 const DEFAULT_ORIGIN = "São Paulo (GRU)";
 const DEFAULT_DESTINATION = "Paraty, Brasil";
@@ -174,6 +176,12 @@ export function DiscoverClient({
       if (m && m.trim().length > 0) {
         qs.set("month", m.trim());
       }
+      // R2e: coordenadas do lugar escolhido na lista
+      const coords = coordsFor(dest);
+      if (coords) {
+        qs.set("lat", String(coords.lat));
+        qs.set("lon", String(coords.lon));
+      }
       const res = await fetch(`/api/discover/search?${qs.toString()}`);
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
@@ -211,6 +219,21 @@ export function DiscoverClient({
 
   // Abre parâmetros vindos da home; sem parâmetros, restaura a última pesquisa local.
   useEffect(() => {
+    if (initialDestination && !initialOrigin) {
+      // R2e: veio sem origem: localiza antes de pesquisar
+      const dest = initialDestination;
+      const m = initialMonth || "";
+      setDestination(dest);
+      setMonth(m);
+      if (initialBudget) setBudget(initialBudget);
+      getVisitorOrigin().then((located) => {
+        const orig = located || DEFAULT_ORIGIN;
+        setOrigin(orig);
+        setSearched({ origin: orig, destination: dest, month: m });
+        runSearch(orig, dest, m);
+      });
+      return;
+    }
     if (initialDestination) {
       const orig = initialOrigin || DEFAULT_ORIGIN;
       const dest = initialDestination;
@@ -239,17 +262,25 @@ export function DiscoverClient({
         window.localStorage.getItem("garimpatrip:lastDiscoverSearch") || "null",
       );
       if (saved?.destination) {
-        const orig = saved.origin || DEFAULT_ORIGIN;
+        // R2e: o destino volta, mas a origem é sempre a da localização atual
         const dest = saved.destination;
         const m = saved.month || "";
-        setOrigin(orig);
         setDestination(dest);
         setMonth(m);
         if (saved.budget) setBudget(saved.budget);
-        setSearched({ origin: orig, destination: dest, month: m });
-        runSearch(orig, dest, m);
+        getVisitorOrigin().then((located) => {
+          const orig = located || DEFAULT_ORIGIN;
+          setOrigin(orig);
+          setSearched({ origin: orig, destination: dest, month: m });
+          runSearch(orig, dest, m);
+        });
+        return;
       }
     } catch {}
+    // R2e: primeira visita: só preenche a origem pela localização
+    getVisitorOrigin().then((located) => {
+      if (located) setOrigin(located);
+    });
     // A restauração deve ocorrer apenas quando os parâmetros iniciais mudarem.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialOrigin, initialDestination, initialMonth, initialBudget]);

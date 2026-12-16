@@ -1,16 +1,24 @@
 'use client';
 // Barra de garimpo da página inicial com autocomplete: leva origem, destino e orçamento para /discover.
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MapPin, Search, DollarSign, ArrowRight } from 'lucide-react';
 import { AutocompleteInput } from '@/components/search/AutocompleteInput';
 import styles from '@/styles/Home.module.css';
+import { getVisitorOrigin } from '@/lib/visitorOrigin';
 
 export function HeroSearch() {
   const router = useRouter();
   const [origin, setOrigin] = useState('São Paulo (GRU)');
   const [destination, setDestination] = useState('Salvador (SSA)');
   const [budget, setBudget] = useState('3500');
+  // R2e: origem pela localização (se a pessoa ainda não mexeu no campo)
+  const originTouched = useRef(false);
+  useEffect(() => {
+    getVisitorOrigin().then((located) => {
+      if (located && !originTouched.current) setOrigin(located);
+    });
+  }, []);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,7 +34,10 @@ export function HeroSearch() {
           id="hero-origin"
           label="Origem"
           value={origin}
-          onChange={setOrigin}
+          onChange={(v) => {
+            originTouched.current = true;
+            setOrigin(v);
+          }}
           placeholder="Cidade de partida"
           icon={<MapPin size={20} color="#6B7280" />}
         />

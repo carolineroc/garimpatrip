@@ -7,6 +7,7 @@ const HOSTS: Record<string, string> = {
   "api.opentripmap.com": "opentripmap",
   "api.travelpayouts.com": "travelpayouts",
   "autocomplete.travelpayouts.com": "travelpayouts-places",
+  "www.travelpayouts.com": "travelpayouts-whereami", // R2e: origem pelo IP
   "economia.awesomeapi.com.br": "awesomeapi",
   "open.er-api.com": "exchangerate-api",
   "api.open-meteo.com": "open-meteo",

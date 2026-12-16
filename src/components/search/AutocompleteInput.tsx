@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Plane, MapPin, Loader2 } from "lucide-react";
 import type { PlaceSuggestion } from "@/app/api/autocomplete/route";
 import styles from "@/styles/Autocomplete.module.css";
+import { rememberPlace } from "@/lib/placeCoords";
 
 interface Props {
   id?: string;
@@ -95,6 +96,7 @@ export function AutocompleteInput({
   const handleSelect = (item: PlaceSuggestion) => {
     isSelectingRef.current = true;
     setQuery(item.label);
+    rememberPlace(item.label, item.lat, item.lon); // R2e
     onChange(item.label);
     setIsOpen(false);
     setSuggestions([]);

@@ -9,6 +9,7 @@ import {
   searchWeb,
 } from '@/lib/providers';
 import type { SearchResponse, SearchResult } from '@/types';
+import { parsePoint, withDestinationPoint } from '@/lib/destinationPoint';
 
 function clean(value: string | null, max = 80): string {
   return (value ?? '').replace(/[<>]/g, '').trim().slice(0, max);
@@ -25,14 +26,16 @@ export async function GET(request: Request) {
   }
 
   // Executa todas as buscas em paralelo para máxima velocidade
-  const [flightsRes, hotelsRes, toursRes, transportRes, webRes, foodRes] = await Promise.allSettled([
+  // R2e: coordenadas do lugar escolhido na lista (se vieram)
+  const point = parsePoint(searchParams.get('lat'), searchParams.get('lon'), destination);
+  const [flightsRes, hotelsRes, toursRes, transportRes, webRes, foodRes] = await withDestinationPoint(point, () => Promise.allSettled([
     searchFlights(origin, destination, month || undefined),
     searchHotels(destination),
     searchTours(destination),
     searchTransport(destination, origin),
     searchWeb(destination),
     searchFood(destination),
-  ]);
+  ]));
 
   const flights: SearchResponse = flightsRes.status === 'fulfilled' ? flightsRes.value : { results: [] };
   const hotels: SearchResponse = hotelsRes.status === 'fulfilled' ? hotelsRes.value : { results: [] };
