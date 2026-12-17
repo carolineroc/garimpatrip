@@ -360,7 +360,7 @@ def run_pipeline() -> int:
         sb_insert("pipeline_runs", [{
             "pipeline_name": "daily_radar",
             "status": status,
-            "duration_seconds": duration,
+            "duration_seconds": int(round(duration)),
             "records_inserted": total_records,
             "error_message": err_msg
         }])

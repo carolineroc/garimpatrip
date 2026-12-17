@@ -28,3 +28,6 @@ __pycache__/
 
 # Chaves de service account do Google Cloud
 garimpatrip-*.json
+
+# Teste local do robô do BigQuery (R3)
+data-pipeline/_saida/

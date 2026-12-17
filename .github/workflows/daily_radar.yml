@@ -29,10 +29,13 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python data-pipeline/pipeline_radar.py
 
+      # R3: roda mesmo se o Radar falhar, para as cotas e os eventos nunca ficarem sem cópia
       - name: Sincronizar Lakehouse (DuckDB -> Parquet -> BigQuery)
+        if: always()
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
           GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+          USER_HASH_SALT: ${{ secrets.USER_HASH_SALT }}
         run: python data-pipeline/sync_to_bigquery.py

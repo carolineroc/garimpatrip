@@ -34,6 +34,7 @@ Para criar uma nova, copie `sql/migrations/_MODELO.sql`.
 | 005 | `005_orcamento_cambio_pelo_site.sql` | Site grava orçamento e câmbio direto nas colunas; sai o gatilho temporário da 003 | R2b |
 | 006 | `006_limpeza_r2.sql` | Tira orçamento e câmbio do `meta_details`, aposenta as tabelas antigas (`_old_`) e apaga `increment_api_quota` | R2c |
 | 007 | `007_cotas_geonames.sql` | Cadastra os limites do GeoNames, que passa a fazer a busca de destino | R2d |
+| 008 | `008_retencao_observabilidade.sql` | Cria `purge_observability`: o robô do BigQuery apaga do Supabase eventos e chamadas de API com mais de 30 dias, depois de copiá-los | R3 |
 
 ## Tabelas
 
@@ -100,6 +101,39 @@ Para mudar um limite: `UPDATE public.api_quota_limits SET quota_limit = ... WHER
 
 Uso agora: `SELECT * FROM public.view_api_quota_now;`
 
+### Retenção (R3, migração 008)
+
+Depois de copiar tudo para o BigQuery, o robô chama `purge_observability(30)` e apaga do Supabase:
+
+| O quê | Fica no Supabase |
+|---|---|
+| `site_events`, `api_calls` | 30 dias |
+| `api_quota_usage` por minuto | 2 dias |
+| `api_quota_usage` por hora e por dia | 30 dias |
+| `api_quota_usage` por mês | para sempre |
+
+Se a cópia para o BigQuery falhar, nada é apagado. Para mudar os 30 dias, altere `RETENTION_DAYS` em `data-pipeline/sync_to_bigquery.py` (mínimo 7).
+
+### BigQuery (dataset `garimpatrip_analytics`, desde a R3)
+
+O robô `data-pipeline/sync_to_bigquery.py` roda todo dia depois do Radar. Ele lê todas as páginas do Supabase (sem o corte de 1.000 linhas) e nunca apaga o histórico do BigQuery: as tabelas com data são divididas por dia, e só os últimos dias são recarregados. Rodar duas vezes não duplica nada.
+
+| Tabela | Origem | Como é gravada |
+|---|---|---|
+| `api_quota_usage` | `api_quota_usage` (hora e dia) + limite e % de uso | por dia |
+| `api_quota_monthly` | `api_quota_usage` (mês) + limite e % de uso | retrato completo |
+| `api_quota_limits` | `api_quota_limits` + ponto de bloqueio | retrato completo |
+| `api_calls` | `api_calls` (`call_origin` = servidor ou navegador) | por dia |
+| `site_events` | `site_events` | por dia |
+| `pipeline_runs` | `pipeline_runs` (Radar e a própria sincronização, `bigquery_sync`) | por dia |
+| `radar_prices` | `price_history` + nome e aeroportos da rota | por dia |
+| `exchange_rates` | `exchange_rates` | por dia |
+| `finops_metrics` | contagens, tamanho do banco, minutos do GitHub, maior cota em uso | 1 linha por dia |
+| `users` | `profiles`, sem nome e sem e-mail | histórico: conta excluída fica com `removed_detected_at` |
+| `trips` | `trips`, sem o título | histórico: viagem apagada fica com `removed_detected_at` |
+
+O código do usuário vai embaralhado (`user_hash`, com o segredo `USER_HASH_SALT` do GitHub). O mesmo usuário sempre tem o mesmo `user_hash`, então dá para contar pessoas sem saber quem são. **Nunca troque o `USER_HASH_SALT`**: os códigos novos não bateriam com os antigos.
+
 ### Views
 
 | View | Para que serve |
@@ -131,6 +165,7 @@ Viraram `_old_<nome>` e podem ser apagadas a partir de 15/01/2027, numa migraç�
 
 | Assunto | Decisão |
 |---|---|
+| BigQuery (R3) | Histórico completo fica no BigQuery; o Supabase guarda 30 dias de eventos e chamadas de API. Usuário vai como `user_hash`. Viagens vão sem o título. |
 | Chamadas a APIs (R2a) | Toda chamada do servidor passa por `src/lib/apiGate.ts`: conta a cota, bloqueia em 90% e grava em `api_calls`. Resposta vinda do cache não gasta cota. Se o Supabase não responder, a chamada é liberada. |
 | APIs chamadas pelo navegador | Photon, Open-Meteo (achar a cidade no mapa) e o autocompletar da Travelpayouts continuam saindo do navegador, porque limitam por IP e na Vercel todos os visitantes dividiriam um IP só. O navegador avisa `/api/telemetry/api-call`, que grava em `api_calls`. Não consomem cota. |
 | Cliques em parceiros | Ficam em `site_events` com `event_type = 'affiliate_click'`. Não haverá `affiliate_clicks`. |
