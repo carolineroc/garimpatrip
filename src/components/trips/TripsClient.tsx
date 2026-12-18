@@ -1,5 +1,6 @@
 'use client';
 // Minhas Viagens: Redesign Bento moderno, Autocomplete em Origem/Destino e garantia de perfil.
+// R6: aqui só se lista, abre, cria e exclui. Nome, status, datas, viajantes e teto se editam no Meu Pacote.
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -7,8 +8,6 @@ import { trackEvent } from '@/lib/events/client'; // R5
 import { 
   Plus, 
   Trash2, 
-  Save, 
-  Sparkles, 
   Briefcase, 
   MapPin, 
   Calendar, 
@@ -26,6 +25,7 @@ import { LoginRequired } from '@/components/LoginRequired';
 import { AutocompleteInput } from '@/components/search/AutocompleteInput';
 import { cityName, extractIata } from '@/lib/iata';
 import { formatBRL, formatDate, parseMoney } from '@/lib/format';
+import { linkDestination } from '@/lib/destinations/client'; // R6
 import type { Trip, TripStatus } from '@/types';
 import styles from '@/styles/Trips.module.css';
 
@@ -52,7 +52,6 @@ export function TripsClient() {
   const { trips, reload, loading } = useTrips(supabase, user);
   const [maxTrips, setMaxTrips] = useState<number | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
-  const [editing, setEditing] = useState<Record<string, Partial<Trip>>>({});
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -116,7 +115,7 @@ export function TripsClient() {
     const destCity = cityName(form.destination).slice(0, 100);
     const title = (form.title.trim() || `Viagem para ${destCity}`).slice(0, 150);
 
-    const { error: err } = await supabase.from('trips').insert({
+    const { data: created, error: err } = await supabase.from('trips').insert({
       user_id: user.id,
       title,
       origin_city: cityName(form.origin || 'São Paulo').slice(0, 100),
@@ -128,7 +127,7 @@ export function TripsClient() {
       is_flexible_dates: form.flexible,
       travelers_count: Math.min(50, Math.max(1, Number(form.travelers) || 1)),
       budget_limit: parseMoney(form.budget) ?? 0,
-    });
+    }).select('id').single();
 
     setSubmitting(false);
 
@@ -140,24 +139,10 @@ export function TripsClient() {
     }
 
     trackEvent('trip_created', { destination: destCity, source: 'minhas_viagens' }); // R5
+    // R6: liga a viagem ao destino (fuso, moeda e foto). Não espera: a viagem já está criada.
+    if (created?.id) void linkDestination({ label: form.destination, tripId: created.id, iata: extractIata(form.destination) || null });
     setForm(EMPTY_FORM);
     setOk(`Viagem para ${destCity} criada com sucesso!`);
-    reload();
-  };
-
-  const save = async (trip: Trip) => {
-    if (!supabase) return;
-    const patch = editing[trip.id];
-    if (!patch) return;
-    setError(null);
-    const { error: err } = await supabase.from('trips').update(patch).eq('id', trip.id);
-    if (err) return setError(err.message);
-    setEditing((p) => {
-      const n = { ...p };
-      delete n[trip.id];
-      return n;
-    });
-    setOk('Alterações salvas com sucesso.');
     reload();
   };
 
@@ -182,8 +167,6 @@ export function TripsClient() {
       cancel: { label: 'Cancelar', onClick: () => {} },
     });
   };
-
-  const edit = (id: string, patch: Partial<Trip>) => setEditing((p) => ({ ...p, [id]: { ...p[id], ...patch } }));
 
   if (!authLoading && !user) {
     return (
@@ -210,7 +193,7 @@ export function TripsClient() {
             </span>
             <h1 className="gt-title">Minhas Viagens</h1>
             <p className="gt-subtitle">
-              Organize seus roteiros, planeje o orçamento e guarde achados nas 10 macrocategorias.
+              Organize seus roteiros, planeje o orçamento e guarde achados nas 11 áreas do pacote.
             </p>
           </div>
           <div className={styles.quotaPill}>
@@ -378,32 +361,14 @@ export function TripsClient() {
           )}
 
           <div className={styles.list}>
-            {trips.map((t) => {
-              const draft = { ...t, ...editing[t.id] };
-              const dirty = Boolean(editing[t.id]);
-              return (
+            {trips.map((t: Trip) => (
                 <article 
                   key={t.id} 
                   className={`${styles.tripCard} ${t.status === 'arquivado' ? styles.archived : ''}`}
                 >
                   <div className={styles.tripHead}>
-                    <input
-                      className={styles.tripTitle}
-                      value={draft.title}
-                      maxLength={150}
-                      onChange={(e) => edit(t.id, { title: e.target.value })}
-                      aria-label="Nome da viagem"
-                    />
-                    <select
-                      className={`gt-input ${styles.statusSelect}`}
-                      value={draft.status}
-                      onChange={(e) => edit(t.id, { status: e.target.value as TripStatus })}
-                      aria-label="Status da viagem"
-                    >
-                      {Object.entries(STATUS_LABEL).map(([v, l]) => (
-                        <option key={v} value={v}>{l}</option>
-                      ))}
-                    </select>
+                    <h3 className={styles.tripTitleText}>{t.title}</h3>
+                    <span className={styles.statusBadge}>{STATUS_LABEL[t.status] ?? t.status}</span>
                   </div>
 
                   <div className={styles.routeBadge}>
@@ -413,52 +378,12 @@ export function TripsClient() {
                     <strong>{t.destination_city}{t.destination_iata ? ` (${t.destination_iata})` : ''}</strong>
                   </div>
 
-                  <div className={styles.tripGrid}>
-                    <label className="gt-label">
-                      Ida
-                      <input
-                        className="gt-input"
-                        type="date"
-                        value={draft.start_date ?? ''}
-                        onChange={(e) => edit(t.id, { start_date: e.target.value || null })}
-                      />
-                    </label>
-                    <label className="gt-label">
-                      Volta
-                      <input
-                        className="gt-input"
-                        type="date"
-                        value={draft.end_date ?? ''}
-                        onChange={(e) => edit(t.id, { end_date: e.target.value || null })}
-                      />
-                    </label>
-                    <label className="gt-label">
-                      Viajantes
-                      <input
-                        className="gt-input"
-                        type="number"
-                        min={1}
-                        max={50}
-                        value={draft.travelers_count}
-                        onChange={(e) => edit(t.id, { travelers_count: Math.min(50, Math.max(1, Number(e.target.value) || 1)) })}
-                      />
-                    </label>
-                    <label className="gt-label">
-                      Teto (R$)
-                      <input
-                        className="gt-input"
-                        type="number"
-                        min={0}
-                        step="0.01"
-                        value={draft.budget_limit}
-                        onChange={(e) => edit(t.id, { budget_limit: Number(e.target.value) || 0 })}
-                      />
-                    </label>
-                  </div>
-
                   <div className={styles.tripMeta}>
                     <span>
-                      📅 {formatDate(t.start_date)} a {formatDate(t.end_date)}
+                      📅 {t.start_date || t.end_date ? `${formatDate(t.start_date)} a ${formatDate(t.end_date)}` : 'Sem datas'}
+                    </span>
+                    <span>
+                      👥 {t.travelers_count} {t.travelers_count === 1 ? 'viajante' : 'viajantes'}
                     </span>
                     <span>
                       💰 Teto: {Number(t.budget_limit) > 0 ? formatBRL(t.budget_limit) : 'Livre'}
@@ -467,14 +392,10 @@ export function TripsClient() {
 
                   <div className={styles.tripActions}>
                     <Link href={`/package?trip=${t.id}`} className="gt-btn gt-btn-dark gt-btn-sm" style={{ fontWeight: 600 }}>
-                      <Briefcase size={14} /> Montar / Ver Pacote
+                      <Briefcase size={14} /> Abrir pacote
                     </Link>
+                    <span className={styles.editHint}>Nome, datas, viajantes e teto: edite no pacote.</span>
                     <span style={{ flex: 1 }} />
-                    {dirty && (
-                      <button type="button" className="gt-btn gt-btn-yellow gt-btn-sm" onClick={() => save(t)}>
-                        <Save size={14} /> Salvar
-                      </button>
-                    )}
                     <button
                       type="button"
                       className="gt-btn gt-btn-danger gt-btn-sm"
@@ -486,8 +407,7 @@ export function TripsClient() {
                     </button>
                   </div>
                 </article>
-              );
-            })}
+            ))}
           </div>
         </section>
 

@@ -22,6 +22,10 @@ const HOSTS: Record<string, string> = {
   "secure.geonames.org": "geonames", // R2d: busca de destino
   "api.geonames.org": "geonames",
   "api.search.brave.com": "brave",
+  "en.wikipedia.org": "wikipedia", // R6: foto do destino
+  "commons.wikimedia.org": "wikimedia-commons", // R6: autor e licença da foto
+  "api.met.no": "met-norway", // R6: previsão do tempo
+  "power.larc.nasa.gov": "nasa-power", // R6: clima médio do mês
 };
 
 export function providerFromUrl(url: string): string {

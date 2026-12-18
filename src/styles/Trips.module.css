@@ -320,3 +320,29 @@
     justify-content: center;
   }
 }
+
+/* R6: Minhas Viagens só lista (a edição foi para o Meu Pacote) */
+.tripTitleText {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--brand-dark);
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.statusBadge {
+  flex-shrink: 0;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--bg-sand-300);
+  background: var(--bg-sand-50);
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+.editHint {
+  font-size: 0.72rem;
+  color: var(--text-light);
+}

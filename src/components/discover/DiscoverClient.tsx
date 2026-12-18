@@ -37,6 +37,7 @@ import { airportFor } from "@/lib/airports"; // Etapa 2c4
 import type { SearchResponse, SearchResult } from "@/types";
 import styles from "@/styles/Discover.module.css";
 import { coordsFor } from "@/lib/placeCoords";
+import { linkDestination } from "@/lib/destinations/client"; // R6
 import { getVisitorOrigin } from "@/lib/visitorOrigin";
 
 const DEFAULT_ORIGIN = "São Paulo (GRU)";
@@ -360,6 +361,8 @@ export function DiscoverClient({
 
       if (error) throw error;
       trackEvent("trip_created", { destination: destCity, source: "descobrir" }); // R5
+      // R6: liga a viagem ao destino (fuso, moeda e foto). Não espera: a viagem já está criada.
+      void linkDestination({ label: dest, tripId: trip.id, iata: extractIata(dest) || null });
       await reload();
       setSelectedId(trip.id);
       setMessage({

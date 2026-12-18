@@ -46,6 +46,14 @@ export default function PrivacidadePage() {
         guardado.
       </p>
 
+      <h2>Foto, clima e fuso do destino</h2>
+      <p>
+        No Meu Pacote, o nome e as coordenadas do destino (nunca dados seus)
+        são consultados no GeoNames, na Wikipédia, na MET Norway e na NASA
+        POWER. A foto do destino é carregada direto do Wikimedia Commons pelo
+        seu navegador, como acontece ao abrir qualquer página da Wikipédia.
+      </p>
+
       <h2>Por quanto tempo</h2>
       <p>
         Os registros de visitas ficam 30 dias no nosso banco de dados. Depois

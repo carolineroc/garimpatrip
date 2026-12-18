@@ -54,7 +54,25 @@ export interface Trip {
   travelers_count: number;
   budget_limit: number;
   status: TripStatus;
+  destination_id?: string | null; // R6: liga a viagem a destinations
   created_at: string;
+}
+
+/** R6: uma linha da tabela destinations (fuso, moeda, coordenadas e foto do lugar). */
+export interface Destination {
+  id: string;
+  name: string;
+  country: string;
+  country_code: string | null;
+  iata: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  timezone: string | null;
+  currency: string | null;
+  photo_url: string | null;
+  photo_source: string | null;
+  photo_credit: string | null;
+  photo_page_url: string | null;
 }
 
 export interface DiscoveryItem {

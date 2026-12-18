@@ -35,6 +35,7 @@ Para criar uma nova, copie `sql/migrations/_MODELO.sql`.
 | 006 | `006_limpeza_r2.sql` | Tira orçamento e câmbio do `meta_details`, aposenta as tabelas antigas (`_old_`) e apaga `increment_api_quota` | R2c |
 | 007 | `007_cotas_geonames.sql` | Cadastra os limites do GeoNames, que passa a fazer a busca de destino | R2d |
 | 008 | `008_retencao_observabilidade.sql` | Cria `purge_observability`: o robô do BigQuery apaga do Supabase eventos e chamadas de API com mais de 30 dias, depois de copiá-los | R3 |
+| 009 | `009_destinos_foto_pais.sql` | `destinations` ganha `country_code` (código do país) e `photo_page_url` (página da foto no Wikimedia, para o crédito) | R6 |
 
 ## Tabelas
 
@@ -47,7 +48,7 @@ Legenda de quem usa: **N** = navegador (chave pública + RLS) · **S** = servido
 | `profiles` | Usuário: nome, foto, limites de viagens e alertas. Criada pelo gatilho `handle_new_user` no cadastro | N, S | N, B |
 | `trips` | Cada viagem: origem, destino, datas, viajantes, teto. `destination_id` liga ao destino | N | N, B |
 | `package_items` | Itens das 11 áreas do Meu Pacote, incluindo passagens, hospedagem e calendário | N | N |
-| `destinations` | Um destino por linha: país, fuso, moeda, coordenadas e foto. Preenchida na R6 | S | N |
+| `destinations` | Um lugar por linha: país, fuso, moeda, coordenadas e foto. Preenchida pelo site desde a R6 (só o servidor grava) | S | N |
 
 #### `package_items`: orçamento e câmbio
 
@@ -174,7 +175,8 @@ Viraram `_old_<nome>` e podem ser apagadas a partir de 15/01/2027, numa migraç�
 | Tabelas aposentadas | Renomeadas para `_old_<nome>` e apagadas só depois de 30 dias sem problema. |
 | Cotas | Bloqueio em 90% do limite gratuito. Nenhuma API cobra sozinha: passar do limite só faz a API recusar. |
 | Brave Search | Só no computador local. No site online, Wikivoyage e buscas externas. |
-| País e moeda do destino (R2c) | Vêm do catálogo de destinos, comparando o nome sem os parênteses ("Bali" = "Bali (Denpasar)") e, se preciso, o código do aeroporto. Na R6 passam a vir da tabela `destinations`, preenchida com os dados abertos da Travelpayouts (países com moeda, cidades com fuso e aeroportos com voos regulares). |
+| País e moeda do destino (R2c) | Vêm do catálogo de destinos, comparando o nome sem os parênteses ("Bali" = "Bali (Denpasar)") e, se preciso, o código do aeroporto. Desde a R6, se o catálogo não reconhecer o lugar, vale a moeda gravada em `destinations`. |
+| Destino da viagem (R6) | Ao criar a viagem (ou ao abrir no Meu Pacote uma viagem antiga), o servidor procura o lugar em `destinations` pelo nome e pelas coordenadas da lista. Se não existir, pega o fuso e o país no GeoNames (1 crédito), a foto na Wikipédia e o autor/licença no Wikimedia Commons, grava a linha e liga `trips.destination_id`. Lugares com o mesmo nome a mais de 60 km (Ilha Grande RJ x PI) viram linhas diferentes. A futura supertabela de lugares pode substituir essa busca sem mudar `trips`. |
 
 ## Plano
 

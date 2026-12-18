@@ -1,6 +1,8 @@
 "use client";
 // Pacote Oficial: as 11 áreas da viagem. Áreas 1–7 e 10–11 guardam itens com custo e status,
 // a área 8 é o cronograma diário e a área 9 consolida o orçamento.
+// R6: faixa com foto e clima no topo, dados da viagem editáveis aqui, fusos na Área 1 (Calendário)
+// e modo resumido (abre primeiro) com o botão "Editar pacote".
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { trackEvent } from "@/lib/events/client"; // R5
@@ -30,6 +32,12 @@ import { AutoOrganizeButton } from "@/components/package/AutoOrganizeButton"; //
 import { DayRouteMap } from "@/components/package/DayRouteMap"; // Etapa 4e
 import { applyCopyChanges, copiesOf, isCopyId, metaWithCopies, newCid, originalId, splitCopyId, withCalendarCopies, type CalCopy } from "@/lib/calendarCopies"; // Etapa 4c
 import type { CalendarActions } from "@/components/package/CalendarControl";
+import { DestinationBanner } from "@/components/package/DestinationBanner"; // R6
+import { TimeZones } from "@/components/package/TimeZones"; // R6
+import { TripHeaderEditor } from "@/components/package/TripHeaderEditor"; // R6
+import { PackageSummary } from "@/components/package/PackageSummary"; // R6
+import { useDestination } from "@/hooks/useDestination"; // R6
+import { withFreshSession } from "@/lib/supabase/session"; // R6
 import type { PackageItem } from "@/types";
 import styles from "@/styles/Package.module.css";
 
@@ -52,13 +60,27 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
   const [items, setItems] = useState<PackageItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [showRates, setShowRates] = useState(false); // Etapa 2c4
+  // R6: modo resumido x edição. null = ainda decidindo (espera os itens carregarem)
+  const [mode, setMode] = useState<"resumo" | "editar" | null>(null);
+  const [loadedFor, setLoadedFor] = useState<string>("");
+  const [editingTrip, setEditingTrip] = useState(false);
+  const { destination, originTz, weather, loading: destLoading } = useDestination(supabase, selectedTrip);
   const [drafts, setDrafts] = useState<
     Record<number, { title: string; cost: string; detail?: string; cur?: string }> // Etapa 3d
   >({});
 
   // Etapa 3d: moedas do pacote (Real, Dólar e moeda local) e cotações do dia
-  const currencies = tripCurrencies(selectedTrip);
-  const destCurrency = localCurrency(selectedTrip);
+  // R6: se o catálogo não reconhece o destino, usa a moeda gravada em destinations
+  const baseCurrencies = tripCurrencies(selectedTrip);
+  const destCurrency =
+    localCurrency(selectedTrip) ??
+    (destination?.country_code && destination.country_code !== "BR" && destination.currency && destination.currency !== "BRL"
+      ? destination.currency
+      : null);
+  const currencies =
+    destCurrency && !baseCurrencies.includes(destCurrency)
+      ? Array.from(new Set([...baseCurrencies, "USD", destCurrency]))
+      : baseCurrencies;
   const ratesState = useRates(destCurrency ? ["USD", destCurrency] : ["USD"]);
   const money: MoneyContext = { currencies, rates: ratesState.rates };
 
@@ -68,14 +90,27 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
       return;
     }
     // R2c: o cronograma antigo (schedule_items) saiu; o calendário vive em package_items
-    const pi = await supabase
-      .from("package_items")
-      .select("*")
-      .eq("trip_id", selectedId)
-      .order("created_at");
-    if (pi.error) setError(pi.error.message);
+    // R6: sessão vencida ("JWT expired") -> renova e tenta de novo; em erro, os itens na tela ficam
+    const pi = await withFreshSession(supabase, () =>
+      supabase.from("package_items").select("*").eq("trip_id", selectedId).order("created_at"),
+    );
+    if (pi.error) {
+      setError(pi.error.message);
+      return;
+    }
+    setError(null);
     setItems((pi.data ?? []) as PackageItem[]);
+    setLoadedFor(selectedId);
   }, [supabase, selectedId]);
+
+  // R6: ao trocar de viagem, abre no resumo se o pacote já tiver itens; vazio, abre na edição
+  useEffect(() => {
+    setMode(null);
+    setEditingTrip(false);
+  }, [selectedId]);
+  useEffect(() => {
+    if (mode === null && loadedFor && loadedFor === selectedId) setMode(items.length > 0 ? "resumo" : "editar");
+  }, [mode, loadedFor, selectedId, items.length]);
 
   useEffect(() => {
     load();
@@ -509,6 +544,11 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
             onChange={setSelectedId}
             loading={tripsLoading}
           />
+          {selectedTrip && mode === "editar" && items.length > 0 && ( /* R6: volta ao resumo */
+            <button type="button" className="gt-btn gt-btn-light gt-btn-sm" onClick={() => setMode("resumo")}>
+              📋 Ver resumo
+            </button>
+          )}
         </div>
 
         {error && (
@@ -519,6 +559,12 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
 
         {selectedTrip && (
           <>
+            <DestinationBanner /* R6 */
+              name={selectedTrip.destination_city}
+              destination={destination}
+              weather={weather}
+              loading={destLoading}
+            />
             <div className={styles.summary}>
               <div className={styles.summaryItem}>
                 <span className={styles.summaryLabel}>Rota</span>
@@ -532,6 +578,11 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                 </span>
                 {countdown && (
                   <span className={styles.countdown}>{countdown}</span>
+                )}
+                {supabase && !editingTrip && ( /* R6: dados da viagem se editam aqui */
+                  <button type="button" className={styles.linkButton} style={{ alignSelf: "flex-start", marginTop: "0.35rem", fontSize: "0.8rem" }} onClick={() => setEditingTrip(true)}>
+                    ✏️ Editar nome, datas, viajantes e teto
+                  </button>
                 )}
               </div>
               <div className={styles.summaryItem}>
@@ -564,6 +615,30 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
               </div>
             </div>
 
+            {editingTrip && supabase && ( /* R6 */
+              <TripHeaderEditor
+                key={selectedTrip.id}
+                supabase={supabase}
+                trip={selectedTrip}
+                items={items}
+                onSaved={reloadTrips}
+                onClose={() => setEditingTrip(false)}
+              />
+            )}
+
+            {mode === "resumo" && ( /* R6: modo resumido */
+              <PackageSummary
+                trip={selectedTrip}
+                items={items}
+                summary={summary}
+                days={tripDays}
+                calItems={calItems}
+                currencies={currencies}
+                onEdit={() => setMode("editar")}
+              />
+            )}
+
+            {mode === "editar" && (
             <div className={styles.areas}>
               {[...PACKAGE_AREAS].sort((a, b) => areaNumber(a.id) - areaNumber(b.id)).map((cat) => { /* Etapa 3a (checkbox) */
                 // Etapa 3b (documentos): documentos do Checklist têm bloco próprio
@@ -619,6 +694,14 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                           ? "1 noite sem hospedagem informada"
                           : `${missingNights} noites sem hospedagem informada`}
                       </p>
+                    )}
+                    {cat.id === 8 && ( /* R6: fusos da origem e do destino */
+                      <TimeZones
+                        originName={selectedTrip.origin_city}
+                        originTz={originTz}
+                        destName={destination?.name || selectedTrip.destination_city}
+                        destTz={destination?.timezone ?? null}
+                      />
                     )}
                     {/* Etapa 2a: o cronograma antigo saiu; o calendário chega na Etapa 2c */}
                     {cat.id === 8 && ( /* Etapa 4a2: organização automática no topo do calendário */
@@ -743,6 +826,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                 );
               })}
             </div>
+            )}
 
             {/* Etapa 4e: o mapa consolidado saiu daqui; agora o mapa fica abaixo do calendário (DayRouteMap) */}
           </>
