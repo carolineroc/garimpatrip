@@ -28,6 +28,22 @@ export function useAuth() {
     };
   }, [supabase]);
 
+  // R6d: avisa o banco, uma vez por dia, que a pessoa usou o site. Contas sem uso há
+  // mais de 60 dias são apagadas pelo robô; quem continua logado não entra nessa conta.
+  const userId = user?.id ?? null;
+  useEffect(() => {
+    if (!supabase || !userId) return;
+    const key = `garimpatrip:activity:${userId}`;
+    const today = new Date().toISOString().slice(0, 10);
+    try {
+      if (window.localStorage.getItem(key) === today) return;
+      window.localStorage.setItem(key, today);
+    } catch {}
+    void supabase.rpc('touch_my_activity').then(({ error }) => {
+      if (error) console.warn('[GarimpaTrip] atividade não registrada:', error.message);
+    });
+  }, [supabase, userId]);
+
   const signIn = useCallback(() => {
     const next = `${window.location.pathname}${window.location.search}`;
     window.location.href = `/api/auth/login/google?next=${encodeURIComponent(next)}`;

@@ -1,4 +1,5 @@
 // Página inicial: banner de busca + as 11 áreas do pacote em Bento Grid.
+// R6d: cada card tem um botão que abre o pacote de exemplo direto naquela área.
 import React from "react";
 import Link from "next/link";
 import {
@@ -89,9 +90,9 @@ export default async function HomePage({
           {PACKAGE_AREAS.map((cat) => {
             const Icon = ICONS[cat.id - 1] || Compass;
             return (
-              <Link
+              <div /* R6d: o card leva ao mesmo número no pacote de exemplo */
                 key={cat.id}
-                href={`/package#area-${cat.id}`}
+                id={`home-area-${cat.id}`}
                 className={styles.bentoCard}
                 style={{ backgroundColor: cat.bg, borderColor: cat.border }}>
                 <div className={styles.cardTop}>
@@ -105,11 +106,16 @@ export default async function HomePage({
                     <span>
                       {areaNumber(cat.id)}. {cat.title}
                     </span>
-                    <ArrowUpRight size={18} />
                   </h3>
                   <p className={styles.cardDesc}>{cat.description}</p>
+                  <Link
+                    href={`/package?exemplo=1#area-${cat.id}`}
+                    className={styles.sampleLink}
+                    style={{ color: cat.color, borderColor: cat.border }}>
+                    Ver no roteiro de exemplo <ArrowUpRight size={15} />
+                  </Link>
                 </div>
-              </Link>
+              </div>
             );
           })}
         </div>

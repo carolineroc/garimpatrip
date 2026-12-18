@@ -15,6 +15,7 @@ import { budgetPatch, inBudget } from '@/lib/budget'; // Etapa 3a (checkbox); R2
 import { MoneyInput } from '@/components/package/MoneyInput'; // Etapa 3d
 import { BRL_ONLY, fxColumns, readFx, type FxEntry, type MoneyContext } from '@/lib/currency'; // Etapa 3d; R2c
 import { formatBRL } from '@/lib/format'; // Etapa 3d
+import { priceFoundLabel } from '@/lib/samples'; // R6d
 
 interface Props {
   item: PackageItem;
@@ -167,6 +168,13 @@ export function PackageItemRow({ item, onUpdate, onDelete, calendar, money = BRL
         String(item.notes || '').includes('incluído no item de Ida') && (
         <p className={styles.includedHint}>Valor incluído na passagem de Ida.</p>
       )}
+
+      {/* R6d: hora em que o preço foi encontrado, até a passagem ser marcada como paga */}
+      {isTransport && item.status !== 'pago' && Number(item.estimated_cost) > 0 && (() => {
+        const meta = (item.meta_details ?? {}) as Record<string, unknown>;
+        const found = priceFoundLabel((meta.price_found_at as string | undefined) ?? (isFlight ? item.created_at : null));
+        return found ? <p className={styles.priceFound}>{found}. Pode mudar a qualquer momento.</p> : null;
+      })()}
 
       <div className={styles.itemControls}>
         <select

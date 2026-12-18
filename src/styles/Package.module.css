@@ -1534,3 +1534,48 @@ a.weatherSource:hover { text-decoration: underline; }
   .bannerContent { flex-direction: column-reverse; justify-content: flex-end; min-height: 340px; padding: 1.25rem 1.25rem 1.75rem; }
   .bannerPlace { max-width: 100%; }
 }
+
+/* R6d: pacote de exemplo (só para ver) */
+.sampleBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0 1.25rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--cat-budget-border, #f5c46b);
+  background: var(--cat-budget-bg, #fff8e8);
+  border-radius: 14px;
+}
+.sampleBarText {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.92rem;
+}
+.sampleFieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.backHome {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  align-self: flex-start;
+  margin: -0.25rem 0 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted, #64748b);
+  text-decoration: none;
+}
+.backHome:hover {
+  text-decoration: underline;
+}
+.priceFound {
+  margin: 0.25rem 0 0;
+  font-size: 0.78rem;
+  color: var(--text-muted, #64748b);
+}

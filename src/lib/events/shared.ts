@@ -95,7 +95,7 @@ export function cleanPath(v: unknown): string {
 export function cleanDetails(b: Record<string, unknown>): Record<string, string | number> {
   const out: Record<string, string | number> = {};
   const source = typeof b.source === "string" ? b.source : "";
-  if (["descobrir", "meu_pacote", "minhas_viagens"].includes(source)) out.source = source;
+  if (["descobrir", "meu_pacote", "minhas_viagens", "exemplo"].includes(source)) out.source = source;
   for (const k of ["category_id", "count"] as const) {
     const n = b[k];
     if (typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 1000) out[k] = n;

@@ -1,6 +1,8 @@
 'use client';
 // Minhas Viagens: Redesign Bento moderno, Autocomplete em Origem/Destino e garantia de perfil.
 // R6: aqui só se lista, abre, cria e exclui. Nome, status, datas, viajantes e teto se editam no Meu Pacote.
+// R6d: "Meus Roteiros" (logado) ou "Pacotes de Exemplo" (sem login). Os exemplos aparecem embaixo,
+// não contam no limite de 5, e a administradora publica/tira pacotes dos exemplos.
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -17,7 +19,10 @@ import {
   Compass,
   ArrowRight,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Eye,
+  Star,
+  User as UserIcon,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useTrips } from '@/hooks/useTrips';
@@ -49,8 +54,9 @@ const EMPTY_FORM = {
 
 export function TripsClient() {
   const { supabase, user, loading: authLoading, configured, signIn } = useAuth();
-  const { trips, reload, loading } = useTrips(supabase, user);
+  const { trips, samples, reload, loading } = useTrips(supabase, user, undefined, { includeSamples: true });
   const [maxTrips, setMaxTrips] = useState<number | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false); // R6d
   const [form, setForm] = useState(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
@@ -86,11 +92,12 @@ export function TripsClient() {
     ensureProfile();
     supabase
       .from('profiles')
-      .select('max_trips')
+      .select('*')
       .eq('id', user.id)
       .maybeSingle()
       .then(({ data }) => {
         setMaxTrips(data?.max_trips ?? 5);
+        setIsAdmin(Boolean((data as { is_admin?: boolean } | null)?.is_admin)); // R6d
       });
   }, [supabase, user]);
 
@@ -168,11 +175,27 @@ export function TripsClient() {
     });
   };
 
-  if (!authLoading && !user) {
+  // R6d: a administradora publica um pacote como exemplo (ou tira dos exemplos)
+  const toggleSample = async (trip: Trip) => {
+    if (!supabase) return;
+    const next = !trip.is_sample;
+    const { error: err } = await supabase.from('trips').update({ is_sample: next }).eq('id', trip.id);
+    if (err) {
+      toast.error('Não foi possível mudar o exemplo.', { description: err.message });
+      return;
+    }
+    toast.success(next ? `"${trip.title}" agora é um roteiro de exemplo.` : `"${trip.title}" saiu dos exemplos.`, {
+      description: next ? 'Quem visita o site vê este pacote, só para olhar. O robô diário mantém as datas 15 dias à frente.' : undefined,
+    });
+    reload();
+  };
+
+  const loggedOut = !authLoading && !user;
+  if (loggedOut && !configured) {
     return (
       <main className="gt-page">
         <div className="gt-container">
-          <h1 className="gt-title">Minhas Viagens</h1>
+          <h1 className="gt-title">Roteiros de Exemplo</h1>
           <div style={{ marginTop: '1.5rem' }}>
             <LoginRequired configured={configured} onLogin={signIn} />
           </div>
@@ -180,6 +203,33 @@ export function TripsClient() {
       </main>
     );
   }
+
+  // R6d: cartão de um pacote de exemplo (de outra conta): só abrir
+  const sampleCard = (t: Trip) => (
+    <article key={t.id} className={styles.tripCard}>
+      <div className={styles.tripHead}>
+        <h3 className={styles.tripTitleText}>{t.title}</h3>
+        <span className={styles.statusBadge}>Exemplo</span>
+      </div>
+      <div className={styles.routeBadge}>
+        <Plane size={15} />
+        <span>{t.origin_city}{t.origin_iata ? ` (${t.origin_iata})` : ''}</span>
+        <ArrowRight size={14} />
+        <strong>{t.destination_city}{t.destination_iata ? ` (${t.destination_iata})` : ''}</strong>
+      </div>
+      <div className={styles.tripMeta}>
+        <span>📅 {t.start_date || t.end_date ? `${formatDate(t.start_date)} a ${formatDate(t.end_date)}` : 'Sem datas'}</span>
+        <span>👥 {t.travelers_count} {t.travelers_count === 1 ? 'viajante' : 'viajantes'}</span>
+        <span>💰 Teto: {Number(t.budget_limit) > 0 ? formatBRL(t.budget_limit) : 'Livre'}</span>
+      </div>
+      <div className={styles.tripActions}>
+        <Link href={`/package?trip=${t.id}`} className="gt-btn gt-btn-dark gt-btn-sm" style={{ fontWeight: 600 }}>
+          <Eye size={14} /> Ver exemplo
+        </Link>
+        <span className={styles.editHint}>Dentro do exemplo: &quot;Adicionar aos meus roteiros&quot; para editar uma cópia.</span>
+      </div>
+    </article>
+  );
 
   return (
     <main className="gt-page">
@@ -191,15 +241,19 @@ export function TripsClient() {
             <span className={styles.headerBadge}>
               <Compass size={14} /> Painel de Roteiros
             </span>
-            <h1 className="gt-title">Minhas Viagens</h1>
+            <h1 className="gt-title">{loggedOut ? 'Roteiros de Exemplo' : 'Meus Roteiros'}</h1>
             <p className="gt-subtitle">
-              Organize seus roteiros, planeje o orçamento e guarde achados nas 11 áreas do pacote.
+              {loggedOut
+                ? 'Veja como fica um pacote montado no GarimpaTrip. Entre com sua conta Google para criar o seu.'
+                : 'Organize seus roteiros, planeje o orçamento e guarde achados nas 11 áreas do pacote.'}
             </p>
           </div>
-          <div className={styles.quotaPill}>
-            <span className={styles.quotaNumber}>{activeCount} / {maxTrips ?? 5}</span>
-            <span className={styles.quotaText}>viagens ativas</span>
-          </div>
+          {!loggedOut && (
+            <div className={styles.quotaPill}>
+              <span className={styles.quotaNumber}>{isAdmin ? `${activeCount}` : `${activeCount} / ${maxTrips ?? 5}`}</span>
+              <span className={styles.quotaText}>{isAdmin ? 'viagens ativas (sem limite)' : 'viagens ativas'}</span>
+            </div>
+          )}
         </header>
 
         {error && (
@@ -229,6 +283,15 @@ export function TripsClient() {
             </div>
           </div>
 
+          {loggedOut && ( /* R6d */
+            <div className={styles.loginOverlay}>
+              <span>Entre com sua conta Google para criar o seu próprio roteiro.</span>
+              <button type="button" className="gt-btn gt-btn-dark gt-btn-sm" onClick={signIn}>
+                <UserIcon size={14} /> Entrar com Google
+              </button>
+            </div>
+          )}
+          <fieldset disabled={loggedOut} className={`${styles.formFieldset} ${loggedOut ? styles.formLocked : ''}`}>
           <form onSubmit={create} className={styles.formContainer}>
             {/* Linha 1: Nome da Viagem */}
             <div className={styles.fullWidth}>
@@ -339,9 +402,11 @@ export function TripsClient() {
               </button>
             </div>
           </form>
+          </fieldset>
         </section>
 
         {/* Lista de Viagens Existentes */}
+        {!loggedOut && (
         <section className={styles.tripsSection}>
           <div className={styles.sectionHeader}>
             <h2 className={styles.sectionTitle}>Seus Roteiros Cadastrados</h2>
@@ -396,6 +461,16 @@ export function TripsClient() {
                     </Link>
                     <span className={styles.editHint}>Nome, datas, viajantes e teto: edite no pacote.</span>
                     <span style={{ flex: 1 }} />
+                    {isAdmin && ( /* R6d: só a administradora */
+                      <button
+                        type="button"
+                        className="gt-btn gt-btn-sm"
+                        onClick={() => toggleSample(t)}
+                        title={t.is_sample ? 'Tirar dos roteiros de exemplo' : 'Publicar como roteiro de exemplo'}>
+                        <Star size={14} fill={t.is_sample ? 'currentColor' : 'none'} />
+                        <span>{t.is_sample ? 'Exemplo publicado' : 'Publicar como exemplo'}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="gt-btn gt-btn-danger gt-btn-sm"
@@ -410,6 +485,21 @@ export function TripsClient() {
             ))}
           </div>
         </section>
+        )}
+
+        {/* R6d: pacotes de exemplo (não contam no limite de 5) */}
+        {samples.length > 0 && (
+          <section className={styles.tripsSection}>
+            <div className={styles.sectionHeader}>
+              <h2 className={styles.sectionTitle}>Roteiros de exemplo</h2>
+              <span className={styles.sectionCount}>{samples.length} exemplo(s)</span>
+            </div>
+            <div className={styles.list}>{samples.map(sampleCard)}</div>
+          </section>
+        )}
+        {loggedOut && !loading && samples.length === 0 && (
+          <p className="gt-muted" style={{ padding: '1.5rem 0' }}>Os roteiros de exemplo ainda estão sendo montados.</p>
+        )}
 
       </div>
     </main>

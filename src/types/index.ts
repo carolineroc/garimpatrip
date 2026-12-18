@@ -55,6 +55,7 @@ export interface Trip {
   budget_limit: number;
   status: TripStatus;
   destination_id?: string | null; // R6: liga a viagem a destinations
+  is_sample?: boolean; // R6d: pacote de exemplo (leitura pública)
   created_at: string;
 }
 

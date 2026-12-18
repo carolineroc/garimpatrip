@@ -470,6 +470,7 @@ export function DiscoverClient({
           category_code: item.category,
           source_type: item.source_type,
           raw_payload: raw,
+          price_found_at: new Date().toISOString(), // R6d: hora do preço no card do aéreo
         },
       };
 
@@ -651,7 +652,7 @@ export function DiscoverClient({
         const br = (v: string) => `${v.slice(8, 10)}/${v.slice(5, 7)}`;
         toast.info("Check-in e check-out preenchidos.", {
           duration: 8000,
-          description: `${br(hotelDates.start_at)} a ${br(hotelDates.end_at)}, do dia da chegada ao dia da partida do destino. Ajuste no Meu Pacote se for ficar em mais de um lugar.`,
+          description: `${br(hotelDates.start_at)} a ${br(hotelDates.end_at)}, do dia da chegada ao dia da partida do destino. Ajuste no Meu Pacote (editando) se for ficar em mais de um lugar.`,
         });
       }
 

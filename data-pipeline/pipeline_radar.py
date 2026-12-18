@@ -13,6 +13,8 @@ O que este robô faz, nesta ordem:
   5. Desativa alertas de usuários inativos há mais de 60 dias.
   6. Exclui contas sem acesso há mais de 60 dias (libera espaço no plano Free).
   7. Apaga preços com mais de 2 anos (retenção móvel).
+  8. R6d: pacotes de exemplo: leva a ida para 15 dias depois de hoje (hospedagem,
+     calendário e volta andam junto, mesma duração) e busca o preço novo da passagem.
 
 Usa a API REST do Supabase com a chave service_role (somente nos Secrets do GitHub).
 ==============================================================================
@@ -41,6 +43,7 @@ MONTHS_AHEAD = 3            # meses de partida consultados por rota
 CALENDAR_PAST_DAYS = 730    # 2 anos para trás
 CALENDAR_FUTURE_DAYS = 400  # ~13 meses para frente
 INACTIVITY_DAYS = 60        # regra de 60 dias
+SAMPLE_DAYS_AHEAD = 15      # R6d: exemplos sempre começam 15 dias depois de hoje
 
 # 15 ROTAS BASE ESTRATÉGICAS (10 GRU, 3 GIG, 2 VCP)
 BASE_ROUTES = [
@@ -317,6 +320,98 @@ def collect_prices(routes: List[Dict[str, Any]], today: dt.date) -> int:
     return total
 
 
+
+# ------------------------------------------------------------------ R6d: PACOTES DE EXEMPLO
+def _shift_day(value: Optional[str], delta: int) -> Optional[str]:
+    """Anda `delta` dias numa data ("2026-12-20") ou data e hora ("2026-12-20T08:30:00")."""
+    if not value:
+        return value
+    day = dt.date.fromisoformat(str(value)[:10]) + dt.timedelta(days=delta)
+    return day.isoformat() + str(value)[10:]
+
+
+def sample_shift_patches(trip: Dict[str, Any], items: List[Dict[str, Any]], today: dt.date):
+    """Quanto o exemplo precisa andar e o que muda em cada linha. Sem data de ida: nada muda."""
+    if not trip.get("start_date"):
+        return 0, {}, []
+    start = dt.date.fromisoformat(str(trip["start_date"])[:10])
+    delta = (today + dt.timedelta(days=SAMPLE_DAYS_AHEAD) - start).days
+    if delta == 0:
+        return 0, {}, []
+    trip_patch = {"start_date": _shift_day(trip.get("start_date"), delta),
+                  "end_date": _shift_day(trip.get("end_date"), delta)}
+    item_patches = []
+    for it in items:
+        patch: Dict[str, Any] = {}
+        for col in ("start_at", "end_at", "cal_date"):
+            if it.get(col):
+                patch[col] = _shift_day(it[col], delta)
+        meta = it.get("meta_details") or {}
+        copies = meta.get("cal_copies")
+        if isinstance(copies, list) and any(isinstance(c, dict) and c.get("date") for c in copies):
+            new_copies = [dict(c, date=_shift_day(c.get("date"), delta)) if isinstance(c, dict) else c for c in copies]
+            patch["meta_details"] = dict(meta, cal_copies=new_copies)
+        if patch:
+            item_patches.append((it["id"], patch))
+    return delta, trip_patch, item_patches
+
+
+def fetch_round_trip_price(origin: str, destination: str, depart: str, ret: Optional[str]) -> Optional[Dict[str, Any]]:
+    params = {"origin": origin, "destination": destination, "departure_at": depart[:10],
+              "currency": "brl", "sorting": "price", "limit": 1, "one_way": "false" if ret else "true"}
+    if ret:
+        params["return_at"] = ret[:10]
+    res = requests.get(TRAVELPAYOUTS_PRICES_FOR_DATES_URL, headers={"X-Access-Token": TRAVELPAYOUTS_TOKEN},
+                       params=params, timeout=20)
+    res.raise_for_status()
+    data = res.json().get("data", []) or []
+    return data[0] if data else None
+
+
+def refresh_sample_trips(today: dt.date) -> int:
+    """Datas dos exemplos sempre à frente e preço da passagem do dia. Devolve quantos exemplos andaram."""
+    trips = sb_get("trips", {"select": "id,title,origin_iata,destination_iata,start_date,end_date",
+                             "is_sample": "eq.true"})
+    moved = 0
+    for trip in trips:
+        items = sb_get("package_items", {
+            "select": "id,category_id,trip_leg,status,start_at,end_at,cal_date,meta_details,final_cost",
+            "trip_id": f"eq.{trip['id']}"})
+        delta, trip_patch, item_patches = sample_shift_patches(trip, items, today)
+        if delta:
+            for item_id, patch in item_patches:
+                sb_patch("package_items", {"id": f"eq.{item_id}"}, patch)
+            sb_patch("trips", {"id": f"eq.{trip['id']}"}, trip_patch)
+            moved += 1
+            print(f"    {trip['title']}: datas andaram {delta} dia(s).")
+            changed = dict(item_patches)
+            items = [dict(it, **changed.get(it["id"], {})) for it in items]
+
+        ida = next((i for i in items if i.get("category_id") == 1 and i.get("trip_leg") == "ida"), None)
+        volta = next((i for i in items if i.get("category_id") == 1 and i.get("trip_leg") == "volta"), None)
+        o, d = trip.get("origin_iata"), trip.get("destination_iata")
+        if not (TRAVELPAYOUTS_TOKEN and ida and ida.get("start_at") and o and d) or ida.get("status") == "pago":
+            continue
+        meta = ida.get("meta_details") or {}
+        now = dt.datetime.now(dt.timezone.utc).isoformat()
+        try:
+            found = fetch_round_trip_price(o, d, ida["start_at"], (volta or {}).get("start_at"))
+        except Exception as e:
+            found = None
+            print(f"    [AVISO exemplo {o}->{d}]: {e}")
+        if found and found.get("price"):
+            sb_patch("package_items", {"id": f"eq.{ida['id']}"}, {
+                "estimated_cost": float(found["price"]),
+                "meta_details": dict(meta, price_found_at=now, price_stale=False),
+            })
+            print(f"    {trip['title']}: passagem R$ {float(found['price']):.2f}.")
+        else:
+            # mantém o último preço, com a data dele; o painel mostra o aviso
+            sb_patch("package_items", {"id": f"eq.{ida['id']}"}, {"meta_details": dict(meta, price_stale=True)})
+            print(f"    [AVISO] {trip['title']}: sem preço novo hoje; ficou o último.")
+        time.sleep(0.4)
+    return moved
+
 # ------------------------------------------------------------------ MAIN
 # ------------------------------------------------------------------ MAIN
 def run_pipeline() -> int:
@@ -354,6 +449,17 @@ def run_pipeline() -> int:
 
         purged = sb_rpc("purge_old_prices", {})
         print(f"[RETENÇÃO]: {purged} preços com mais de 2 anos removidos.")
+
+        # R6d: contas sem acesso há mais de 60 dias (a administradora nunca é apagada)
+        accounts = sb_rpc("purge_inactive_accounts", {"p_days": INACTIVITY_DAYS})
+        print(f"[INATIVIDADE]: {accounts} contas sem acesso há mais de {INACTIVITY_DAYS} dias apagadas.")
+
+        # R6d: um erro aqui (ex.: migração 010 ainda não rodou) não derruba o robô
+        try:
+            moved = refresh_sample_trips(today)
+            print(f"[EXEMPLOS]: {moved} pacote(s) de exemplo com datas atualizadas.")
+        except Exception as sample_err:
+            print(f"[AVISO EXEMPLOS]: {sample_err}")
 
     except Exception as exc:
         status = "failed"

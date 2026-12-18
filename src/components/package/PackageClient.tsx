@@ -3,11 +3,15 @@
 // a área 8 é o cronograma diário e a área 9 consolida o orçamento.
 // R6: faixa com foto e clima no topo, dados da viagem editáveis aqui, fusos na Área 1 (Calendário)
 // e modo resumido (abre primeiro) com o botão "Editar pacote".
+// R6d: pacotes de exemplo só para ver (quem não é dona do pacote não edita nada) e
+// o botão "Adicionar aos meus roteiros", que copia o exemplo para a conta da pessoa.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { trackEvent } from "@/lib/events/client"; // R5
 import { RadarPackageWidget } from "@/components/package/RadarPackageWidget";
-import { Plus } from "lucide-react";
+import { Plus, ArrowLeft, Copy, Eye } from "lucide-react";
+import Link from "next/link";
+import { sampleItemsCopy, sampleTripCopy } from "@/lib/samples"; // R6d
 import { useAuth } from "@/hooks/useAuth";
 import { useTrips } from "@/hooks/useTrips";
 import { TripPicker } from "@/components/TripPicker";
@@ -40,7 +44,7 @@ import { withFreshSession } from "@/lib/supabase/session"; // R6
 import type { PackageItem } from "@/types";
 import styles from "@/styles/Package.module.css";
 
-export function PackageClient({ initialTripId }: { initialTripId?: string }) {
+export function PackageClient({ initialTripId, preferSample }: { initialTripId?: string; preferSample?: boolean }) {
   const {
     supabase,
     user,
@@ -55,7 +59,11 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
     setSelectedId,
     loading: tripsLoading,
     reload: reloadTrips,
-  } = useTrips(supabase, user, initialTripId);
+    isSampleView,
+    samples,
+  } = useTrips(supabase, user, initialTripId, { includeSamples: true, preferSample });
+  const readOnly = isSampleView; // R6d: exemplo de outra conta
+  const [copying, setCopying] = useState(false);
   const [items, setItems] = useState<PackageItem[]>([]);
   const [itemsLoadedFor, setItemsLoadedFor] = useState<string | null>(null); // R6c
   const [error, setError] = useState<string | null>(null);
@@ -80,6 +88,57 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
       : baseCurrencies;
   const ratesState = useRates(destCurrency ? ["USD", destCurrency] : ["USD"]);
   const money: MoneyContext = { currencies, rates: ratesState.rates };
+
+  // R6d: no exemplo nada é gravado; avisa como fazer para editar
+  const blocked = (): boolean => {
+    if (!readOnly) return false;
+    toast.info("Este é um roteiro de exemplo, só para ver.", {
+      id: "sample-readonly",
+      duration: 7000,
+      description: user
+        ? "Clique em \"Adicionar aos meus roteiros\" para ter uma cópia sua e editar à vontade."
+        : "Entre com sua conta Google e clique em \"Adicionar aos meus roteiros\" para editar uma cópia.",
+    });
+    return true;
+  };
+
+  // R6d: copia o exemplo aberto para a conta da pessoa (conta no limite de 5 pacotes)
+  const copySample = async () => {
+    if (!selectedTrip) return;
+    if (!user || !supabase) {
+      signIn();
+      return;
+    }
+    setCopying(true);
+    const { data: created, error: tripErr } = await supabase
+      .from("trips")
+      .insert(sampleTripCopy(selectedTrip, user.id))
+      .select("id")
+      .single();
+    if (tripErr || !created) {
+      setCopying(false);
+      toast.error("Não foi possível copiar o exemplo.", {
+        duration: 10000,
+        description: tripErr?.message.includes("Limite")
+          ? "Você já tem 5 pacotes ativos. Exclua ou arquive um em Meus Roteiros para copiar este."
+          : tripErr?.message,
+      });
+      return;
+    }
+    const rows = sampleItemsCopy(items, created.id);
+    const { error: itemsErr } = rows.length ? await supabase.from("package_items").insert(rows) : { error: null };
+    setCopying(false);
+    if (itemsErr) {
+      await supabase.from("trips").delete().eq("id", created.id); // não deixa pacote pela metade
+      toast.error("Não foi possível copiar os itens do exemplo.", { description: itemsErr.message, duration: 10000 });
+      return;
+    }
+    trackEvent("trip_created", { destination: selectedTrip.destination_city, source: "exemplo" });
+    toast.success("Exemplo copiado para os seus roteiros.", { description: "Agora é seu: edite o que quiser." });
+    setSelectedId(created.id);
+    await reloadTrips();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const load = useCallback(async () => {
     if (!supabase || !selectedId) {
@@ -129,13 +188,13 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
 
   // Etapa 1c2: pergunta sobre as datas do roteiro (só quando muda o embarque)
   const askTripDates = (nextItems: PackageItem[]) => {
-    if (!supabase || !selectedTrip) return;
+    if (!supabase || !selectedTrip || readOnly) return;
     const w = getTripWindow(nextItems);
     promptTripDates(supabase, selectedTrip, w.tripStart, w.tripEnd, reloadTrips);
   };
 
   const updateItem = async (id: string, patch: Partial<PackageItem>): Promise<boolean> => {
-    if (!supabase) return false;
+    if (!supabase || blocked()) return false;
     const current = items.find((i) => i.id === id);
     // Etapa 1c3: mudou o embarque de Ida/Volta -> a chegada antiga é apagada
     // (a chegada é informada manualmente pela passagem)
@@ -208,7 +267,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
   };
 
   const deleteItem = async (id: string) => {
-    if (!supabase) return;
+    if (!supabase || blocked()) return;
     const { error: err } = await supabase
       .from("package_items")
       .delete()
@@ -219,7 +278,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
 
   const addItem = async (categoryId: number) => {
     const draft = drafts[categoryId];
-    if (!supabase || !selectedId || !draft?.title.trim()) return;
+    if (!supabase || !selectedId || !draft?.title.trim() || blocked()) return;
     // Etapa 3d: Câmbio (7) guarda lembrete sem valor; nas outras áreas o valor pode vir em outra moeda
     const isNote = categoryId === 7;
     const conv = isNote ? { brl: 0, fx: null } : toBRL(parseMoney(draft.cost), draft.cur ?? "BRL", money.rates);
@@ -247,7 +306,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
 
   // Etapa 3b (documentos): linha de documento do Checklist (sem valor, sem endereço)
   const addDocItem = async (payload: Partial<PackageItem>): Promise<boolean> => {
-    if (!supabase || !selectedId) return false;
+    if (!supabase || !selectedId || blocked()) return false;
     const { data, error: err } = await supabase
       .from("package_items")
       .insert({ estimated_cost: 0, ...payload, trip_id: selectedId, category_id: 10 })
@@ -264,7 +323,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
 
   // Etapa 2b: novo item com detalhes (nome, endereço, link, preço, observação)
   const addDetailedItem = async (categoryId: number, payload: Partial<PackageItem>): Promise<boolean> => {
-    if (!supabase || !selectedId) return false;
+    if (!supabase || !selectedId || blocked()) return false;
     const { data, error: err } = await supabase
       .from("package_items")
       .insert({ ...payload, trip_id: selectedId, category_id: categoryId })
@@ -287,6 +346,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
 
   // Etapa 2d: inserir no calendário / tirar do calendário (o item nunca é apagado)
   const placeOnCalendar = async (item: PackageItem, date: string, time: string | null): Promise<boolean> => {
+    if (blocked()) return false;
     const days = calendarDays(items, selectedTrip);
     if (!days.includes(date)) {
       toast.error("Dia fora do período da viagem.", { description: "Escolha um dia entre a chegada ao destino e a partida do destino." });
@@ -321,7 +381,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
   // Etapa 2e: grava as mudanças do calendário semanal (arrastar, ordem, horário, duração).
   // Só envia ao banco o que mudou de verdade. Se falhar, desfaz na tela.
   const arrangeCalendar = async (changes: CalendarChange[]): Promise<boolean> => {
-    if (!supabase) return false;
+    if (!supabase || blocked()) return false;
     const day = (v?: string | null) => (v ? String(v).slice(0, 10) : null);
     const calNow = withCalendarCopies(items); // Etapa 4c: inclui as cópias
     const real = changes.filter((c) => {
@@ -371,6 +431,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
 
   // Etapa 4c: duplicar o cardzinho no calendário (a cópia não aparece nos cards nem soma no orçamento)
   const duplicateOnCalendar = async (item: PackageItem): Promise<boolean> => {
+    if (blocked()) return false;
     const parent = items.find((i) => i.id === originalId(item.id));
     if (!parent) return false;
     const list = copiesOf(parent);
@@ -421,7 +482,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
   const reconcilingRef = useRef(false);
   const lastReconcileRef = useRef("");
   useEffect(() => {
-    if (!supabase || !selectedId || reconcilingRef.current) return;
+    if (!supabase || !selectedId || reconcilingRef.current || readOnly) return; // R6d: exemplo não é gravado
     const ownRows = items.filter((i) => i.trip_id === selectedId);
     const own = withCalendarCopies(ownRows); // Etapa 4c: cópias também voltam para a bandeja
     if (own.length === 0) return;
@@ -491,13 +552,13 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
         );
       }
     })();
-  }, [items, selectedTrip, selectedId, supabase]);
+  }, [items, selectedTrip, selectedId, supabase, readOnly]);
 
-  if (!authLoading && !user) {
+  if (!authLoading && !user && !tripsLoading && !selectedTrip) { // R6d: sem login, mostra o exemplo; sem exemplo, pede login
     return (
       <main className="gt-page">
         <div className="gt-container">
-          <h1 className="gt-title">Meu Pacote (11 Áreas)</h1>
+          <h1 className="gt-title">Meu Pacote (editando)</h1>
           <div style={{ marginTop: "1.5rem" }}>
             <LoginRequired configured={configured} onLogin={signIn} />
           </div>
@@ -545,8 +606,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
               Pacote Oficial
             </span>
             <h1 className="gt-title">
-              Meu Pacote
-              {" (11 Áreas)"}
+              {readOnly || !user ? "Pacote editando (exemplo)" : "Meu Pacote (editando)"}
             </h1>
             <p className="gt-subtitle">
               Tudo que foi decidido para a viagem, organizado nas 11 áreas, com
@@ -558,11 +618,26 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
         <div className={styles.toolbar}>
           <TripPicker
             trips={trips}
+            samples={samples}
             selectedId={selectedId}
             onChange={setSelectedId}
             loading={tripsLoading}
           />
         </div>
+
+        {readOnly && selectedTrip && ( /* R6d */
+          <div className={styles.sampleBar}>
+            <span className={styles.sampleBarText}>
+              <Eye size={16} aria-hidden="true" />
+              <span>
+                <strong>Roteiro de exemplo</strong>, só para ver. Gostou? Copie para os seus roteiros e edite como quiser.
+              </span>
+            </span>
+            <button type="button" className="gt-btn gt-btn-dark gt-btn-sm" onClick={copySample} disabled={copying}>
+              <Copy size={14} /> {copying ? "Copiando…" : user ? "Adicionar aos meus roteiros" : "Entrar e adicionar aos meus roteiros"}
+            </button>
+          </div>
+        )}
 
         {error && (
           <div className="gt-error" style={{ marginBottom: "1rem" }}>
@@ -586,7 +661,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                 {countdown && (
                   <span className={styles.countdown}>{countdown}</span>
                 )}
-                {supabase && !editingTrip && ( /* R6: dados da viagem se editam aqui */
+                {supabase && !editingTrip && !readOnly && ( /* R6: dados da viagem se editam aqui */
                   <button type="button" className={styles.linkButton} style={{ alignSelf: "flex-start", marginTop: "0.35rem", fontSize: "0.8rem" }} onClick={() => setEditingTrip(true)}>
                     ✏️ Editar nome, datas, viajantes e teto
                   </button>
@@ -622,7 +697,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
               </div>
             </div>
 
-            {editingTrip && supabase && ( /* R6 */
+            {editingTrip && supabase && !readOnly && ( /* R6 */
               <TripHeaderEditor
                 key={selectedTrip.id}
                 supabase={supabase}
@@ -633,6 +708,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
               />
             )}
 
+            <fieldset className={styles.sampleFieldset} disabled={readOnly} /* R6d: exemplo sem edição */>
             <div className={styles.areas}>
               {[...PACKAGE_AREAS].sort((a, b) => areaNumber(a.id) - areaNumber(b.id)).map((cat) => { /* Etapa 3a (checkbox) */
                 // Etapa 3b (documentos): documentos do Checklist têm bloco próprio
@@ -662,7 +738,12 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                         </span>
                       )}
                     </div>
-                    {cat.id === 1 && supabase && selectedTrip && (
+                    {readOnly && ( /* R6d: volta ao card de mesmo número na página inicial */
+                      <Link href={`/#home-area-${cat.id}`} className={styles.backHome}>
+                        <ArrowLeft size={13} aria-hidden="true" /> Voltar para a página inicial
+                      </Link>
+                    )}
+                    {cat.id === 1 && supabase && selectedTrip && !readOnly && (
                       <RadarPackageWidget
                         supabase={supabase}
                         trip={selectedTrip}
@@ -820,6 +901,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                 );
               })}
             </div>
+            </fieldset>
 
             {/* Etapa 4e: o mapa consolidado saiu daqui; agora o mapa fica abaixo do calendário (DayRouteMap) */}
           </>

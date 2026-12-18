@@ -17,19 +17,22 @@ import {
 import styles from "@/styles/Navbar.module.css";
 import { useAuth } from "@/hooks/useAuth";
 
+// R6d: nomes novos. Sem login, Resumo, Pacote e Pacotes mostram os exemplos (só para ver).
 // Links visiveis apenas para visitantes publicos
-const publicLinks = [
+const publicLinks: { href: string; label: string; icon: typeof Compass; badge?: string }[] = [
   { href: "/discover", label: "Descobrir", icon: Compass },
-  { href: "/vitrine", label: "Vitrine", badge: "Exemplo", icon: Sparkles },
+  { href: "/vitrine", label: "Resumo do Pacote (exemplo)", icon: Sparkles },
+  { href: "/package", label: "Pacote editando (exemplo)", icon: BriefcaseBusiness },
+  { href: "/trips", label: "Roteiros de Exemplo", icon: Plane },
   { href: "/radar", label: "Radar", icon: TrendingDown },
 ];
 
 // Links visiveis quando a pessoa esta logada
-const authenticatedLinks = [
+const authenticatedLinks: { href: string; label: string; icon: typeof Compass; badge?: string }[] = [
   { href: "/discover", label: "Descobrir", icon: Compass },
-  { href: "/vitrine", label: "Vitrine", badge: "Exemplo", icon: Sparkles },
-  { href: "/package", label: "Meu Pacote", icon: BriefcaseBusiness },
-  { href: "/my-trips", label: "Minhas Viagens", icon: Plane },
+  { href: "/vitrine", label: "Resumo do Pacote", icon: Sparkles },
+  { href: "/package", label: "Meu Pacote (editando)", icon: BriefcaseBusiness },
+  { href: "/trips", label: "Meus Roteiros", icon: Plane },
   { href: "/radar", label: "Radar", icon: TrendingDown },
 ];
 
@@ -69,7 +72,7 @@ export const Navbar = () => {
         {/* NAVEGACAO CENTRAL (DESKTOP) */}
         <nav className={styles.desktopNav} aria-label="Navegacao principal">
           {navLinks.map(({ href, label, icon: Icon, badge }) => {
-            const isActive = pathname === href;
+            const isActive = pathname === href || (href === "/trips" && pathname === "/my-trips");
             return (
               <Link
                 key={href}

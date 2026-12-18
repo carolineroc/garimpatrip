@@ -223,7 +223,7 @@ export function RadarClient() {
               Você ainda não possui rotas no seu Radar pessoal. Abra um roteiro
               em{" "}
               <Link href="/package" className={styles.inlineLink}>
-                Meu Pacote
+                Meu Pacote (editando)
               </Link>{" "}
               e clique em <strong>"Ativar monitoramento no Radar"</strong> no
               card de transporte aéreo para acompanhá-lo aqui.

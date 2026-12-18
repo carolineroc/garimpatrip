@@ -444,3 +444,24 @@ body.dark .cardBadge {
   color: var(--text-muted, #5c564e);
   line-height: 1.5;
 }
+
+/* R6d: botão do card que abre o pacote de exemplo na mesma área */
+.bentoCard {
+  scroll-margin-top: 90px;
+}
+.sampleLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.9rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.75);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.sampleLink:hover {
+  background: #fff;
+}

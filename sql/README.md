@@ -36,6 +36,7 @@ Para criar uma nova, copie `sql/migrations/_MODELO.sql`.
 | 007 | `007_cotas_geonames.sql` | Cadastra os limites do GeoNames, que passa a fazer a busca de destino | R2d |
 | 008 | `008_retencao_observabilidade.sql` | Cria `purge_observability`: o robô do BigQuery apaga do Supabase eventos e chamadas de API com mais de 30 dias, depois de copiá-los | R3 |
 | 009 | `009_destinos_foto_pais.sql` | `destinations` ganha `country_code` (código do país) e `photo_page_url` (página da foto no Wikimedia, para o crédito) | R6 |
+| 010 | `010_pacotes_exemplo.sql` | `profiles.is_admin` (dona do site, sem limite de pacotes; o navegador não muda mais limites), `trips.is_sample` (exemplos com leitura pública dos itens), `touch_my_activity()` e `purge_inactive_accounts` poupando administradoras | R6d |
 
 ## Tabelas
 

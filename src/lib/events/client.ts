@@ -5,7 +5,7 @@ import type { ClientEvent } from "@/lib/events/shared";
 type Details = {
   destination?: string | null;
   category?: string | null;
-  source?: "descobrir" | "meu_pacote" | "minhas_viagens";
+  source?: "descobrir" | "meu_pacote" | "minhas_viagens" | "exemplo"; // R6d: cópia de exemplo
   category_id?: number;
   count?: number;
 };

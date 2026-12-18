@@ -1,5 +1,6 @@
 // R5: página de privacidade (LGPD).
 // R6c: texto reescrito para quem usa o site: curto, direto e sem termos técnicos.
+// R6d: contas sem uso há mais de 60 dias passam a ser apagadas pelo robô diário.
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Privacidade | GarimpaTrip" };
@@ -55,6 +56,11 @@ export default function PrivacidadePage() {
       <p>
         As visitas ficam guardadas por 30 dias. Depois disso viram só números
         em relatórios, sem nome e sem e-mail.
+      </p>
+      <p>
+        Se você ficar mais de 60 dias sem usar o site, sua conta e os seus
+        roteiros são apagados automaticamente. Para manter tudo, basta entrar
+        de vez em quando.
       </p>
 
       <h2>Quer ver ou apagar seus dados?</h2>
