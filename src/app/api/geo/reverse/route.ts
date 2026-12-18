@@ -3,6 +3,7 @@
 // GET /api/geo/reverse?lat=-23.0&lon=-44.3  ->  { address: "Rua ..., Angra dos Reis" | null }
 import { NextResponse } from "next/server";
 import { apiFetch } from "@/lib/apiGate";
+import { GEOAPIFY_GEOCODE_REVERSE_URL } from "@/lib/externalUrls";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
 
   try {
     const res = await apiFetch(
-      `https://api.geoapify.com/v1/geocode/reverse?lat=${lat}&lon=${lon}&lang=pt&apiKey=${key}`,
+      `${GEOAPIFY_GEOCODE_REVERSE_URL}?lat=${lat}&lon=${lon}&lang=pt&apiKey=${key}`,
       { next: { revalidate: 86400 } },
       { timeoutMs: 8000 },
     );

@@ -26,6 +26,13 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
+from external_urls import (
+    AWESOMEAPI_LAST_URL,
+    BRASILAPI_FERIADOS_URL,
+    EXCHANGE_RATE_API_LATEST_URL,
+    TRAVELPAYOUTS_PRICES_FOR_DATES_URL,
+)
+
 TRAVELPAYOUTS_TOKEN = os.getenv("TRAVELPAYOUTS_API_KEY", "")
 SUPABASE_URL = os.getenv("NEXT_PUBLIC_SUPABASE_URL", "").rstrip("/")
 SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
@@ -127,7 +134,7 @@ def sb_rpc(fn: str, payload: Dict[str, Any]) -> Any:
 def fetch_currency_rates() -> Dict[str, float]:
     """Obtém cotações do dia de USD, EUR e ARS para BRL com fallback."""
     try:
-        url = "https://economia.awesomeapi.com.br/last/USD-BRL,EUR-BRL,ARS-BRL"
+        url = f"{AWESOMEAPI_LAST_URL}USD-BRL,EUR-BRL,ARS-BRL"
         data = requests.get(url, timeout=10).json()
         usd = float(data.get("USDBRL", {}).get("bid", 0))
         eur = float(data.get("EURBRL", {}).get("bid", 0))
@@ -138,7 +145,7 @@ def fetch_currency_rates() -> Dict[str, float]:
         pass
 
     try:
-        res = requests.get("https://open.er-api.com/v6/latest/USD", timeout=10).json()
+        res = requests.get(f"{EXCHANGE_RATE_API_LATEST_URL}USD", timeout=10).json()
         rates = res.get("rates", {})
         usd_brl = float(rates.get("BRL", 0))
         eur_usd = float(rates.get("EUR", 1))
@@ -187,7 +194,7 @@ def fetch_holidays(years: List[int]) -> Dict[str, Dict[str, str]]:
     holidays: Dict[str, Dict[str, str]] = {}
     for year in years:
         try:
-            res = requests.get(f"https://brasilapi.com.br/api/feriados/v1/{year}", timeout=15)
+            res = requests.get(f"{BRASILAPI_FERIADOS_URL}{year}", timeout=15)
             res.raise_for_status()
             for h in res.json():
                 holidays[h["date"]] = {"name": h.get("name", "Feriado"), "type": h.get("type", "national")}
@@ -260,7 +267,7 @@ def month_list(today: dt.date, n: int) -> List[str]:
 
 def fetch_prices(origin: str, destination: str, month: str) -> List[Dict[str, Any]]:
     res = requests.get(
-        "https://api.travelpayouts.com/aviasales/v3/prices_for_dates",
+        TRAVELPAYOUTS_PRICES_FOR_DATES_URL,
         headers={"X-Access-Token": TRAVELPAYOUTS_TOKEN},
         params={
             "origin": origin,

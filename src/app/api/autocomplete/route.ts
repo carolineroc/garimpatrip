@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiFetch, QuotaBlockedError } from "@/lib/apiGate";
 import aliasesData from "@/data/destination_aliases.json";
+import { GEONAMES_SEARCH_URL } from "@/lib/externalUrls";
 
 export interface PlaceSuggestion {
   id: string;
@@ -190,7 +191,7 @@ export async function GET(req: Request) {
         params.set("countryBias", "BR");
       }
       for (const fc of GEONAMES_CLASSES) params.append("featureClass", fc);
-      const url = `https://secure.geonames.org/searchJSON?${params.toString()}`;
+      const url = `${GEONAMES_SEARCH_URL}?${params.toString()}`;
       const res = await apiFetch(
         url,
         {

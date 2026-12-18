@@ -4,6 +4,7 @@
 //   -> { address, lat, lon } ou { address: null } se não achar um lugar dentro da cidade.
 import { NextResponse } from "next/server";
 import { apiFetch } from "@/lib/apiGate";
+import { GEOAPIFY_GEOCODE_SEARCH_URL } from "@/lib/externalUrls";
 
 const norm = (s: string) =>
   s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -19,7 +20,7 @@ export async function GET(request: Request) {
   try {
     // type=amenity: só lugares (estabelecimentos, atrações), nunca o centro da cidade
     const res = await apiFetch(
-      `https://api.geoapify.com/v1/geocode/search?text=${encodeURIComponent(text)}&type=amenity&limit=3&lang=pt&apiKey=${key}`,
+      `${GEOAPIFY_GEOCODE_SEARCH_URL}?text=${encodeURIComponent(text)}&type=amenity&limit=3&lang=pt&apiKey=${key}`,
       { next: { revalidate: 86400 } },
       { timeoutMs: 8000 },
     );

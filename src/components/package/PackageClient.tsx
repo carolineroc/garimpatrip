@@ -35,7 +35,6 @@ import type { CalendarActions } from "@/components/package/CalendarControl";
 import { DestinationBanner } from "@/components/package/DestinationBanner"; // R6
 import { TimeZones } from "@/components/package/TimeZones"; // R6
 import { TripHeaderEditor } from "@/components/package/TripHeaderEditor"; // R6
-import { PackageSummary } from "@/components/package/PackageSummary"; // R6
 import { useDestination } from "@/hooks/useDestination"; // R6
 import { withFreshSession } from "@/lib/supabase/session"; // R6
 import type { PackageItem } from "@/types";
@@ -60,9 +59,6 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
   const [items, setItems] = useState<PackageItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [showRates, setShowRates] = useState(false); // Etapa 2c4
-  // R6: modo resumido x edição. null = ainda decidindo (espera os itens carregarem)
-  const [mode, setMode] = useState<"resumo" | "editar" | null>(null);
-  const [loadedFor, setLoadedFor] = useState<string>("");
   const [editingTrip, setEditingTrip] = useState(false);
   const { destination, originTz, weather, loading: destLoading } = useDestination(supabase, selectedTrip);
   const [drafts, setDrafts] = useState<
@@ -100,17 +96,12 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
     }
     setError(null);
     setItems((pi.data ?? []) as PackageItem[]);
-    setLoadedFor(selectedId);
   }, [supabase, selectedId]);
 
-  // R6: ao trocar de viagem, abre no resumo se o pacote já tiver itens; vazio, abre na edição
+  // R6: ao trocar de viagem, fecha a edição dos dados da viagem
   useEffect(() => {
-    setMode(null);
     setEditingTrip(false);
   }, [selectedId]);
-  useEffect(() => {
-    if (mode === null && loadedFor && loadedFor === selectedId) setMode(items.length > 0 ? "resumo" : "editar");
-  }, [mode, loadedFor, selectedId, items.length]);
 
   useEffect(() => {
     load();
@@ -515,27 +506,34 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
   return (
     <main className="gt-page">
       <div className="gt-container">
-        <div className={styles.header}>
-          <span
-            className="gt-badge"
-            style={{
-              background: "var(--cat-budget-bg)",
-              borderColor: "var(--cat-budget-border)",
-              color: "var(--cat-budget-text)",
-            }}>
-            Pacote Oficial
-          </span>
-          <h1 className="gt-title">
-            Meu Pacote
-            {selectedTrip
-              ? `: ${selectedTrip.destination_city}`
-              : " (11 Áreas)"}
-          </h1>
-          <p className="gt-subtitle">
-            Tudo que foi decidido para a viagem, organizado nas 11 áreas, com
-            custos, status de reserva e roteiro diário.
-          </p>
-        </div>
+        {selectedTrip ? (
+          <DestinationBanner /* R6b: banner com a foto é o topo da página, com o título dentro */
+            name={selectedTrip.destination_city}
+            destination={destination}
+            weather={weather}
+            loading={destLoading}
+          />
+        ) : (
+          <div className={styles.header}>
+            <span
+              className="gt-badge"
+              style={{
+                background: "var(--cat-budget-bg)",
+                borderColor: "var(--cat-budget-border)",
+                color: "var(--cat-budget-text)",
+              }}>
+              Pacote Oficial
+            </span>
+            <h1 className="gt-title">
+              Meu Pacote
+              {" (11 Áreas)"}
+            </h1>
+            <p className="gt-subtitle">
+              Tudo que foi decidido para a viagem, organizado nas 11 áreas, com
+              custos, status de reserva e roteiro diário.
+            </p>
+          </div>
+        )}
 
         <div className={styles.toolbar}>
           <TripPicker
@@ -544,11 +542,6 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
             onChange={setSelectedId}
             loading={tripsLoading}
           />
-          {selectedTrip && mode === "editar" && items.length > 0 && ( /* R6: volta ao resumo */
-            <button type="button" className="gt-btn gt-btn-light gt-btn-sm" onClick={() => setMode("resumo")}>
-              📋 Ver resumo
-            </button>
-          )}
         </div>
 
         {error && (
@@ -559,12 +552,6 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
 
         {selectedTrip && (
           <>
-            <DestinationBanner /* R6 */
-              name={selectedTrip.destination_city}
-              destination={destination}
-              weather={weather}
-              loading={destLoading}
-            />
             <div className={styles.summary}>
               <div className={styles.summaryItem}>
                 <span className={styles.summaryLabel}>Rota</span>
@@ -626,19 +613,6 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
               />
             )}
 
-            {mode === "resumo" && ( /* R6: modo resumido */
-              <PackageSummary
-                trip={selectedTrip}
-                items={items}
-                summary={summary}
-                days={tripDays}
-                calItems={calItems}
-                currencies={currencies}
-                onEdit={() => setMode("editar")}
-              />
-            )}
-
-            {mode === "editar" && (
             <div className={styles.areas}>
               {[...PACKAGE_AREAS].sort((a, b) => areaNumber(a.id) - areaNumber(b.id)).map((cat) => { /* Etapa 3a (checkbox) */
                 // Etapa 3b (documentos): documentos do Checklist têm bloco próprio
@@ -826,7 +800,6 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
                 );
               })}
             </div>
-            )}
 
             {/* Etapa 4e: o mapa consolidado saiu daqui; agora o mapa fica abaixo do calendário (DayRouteMap) */}
           </>

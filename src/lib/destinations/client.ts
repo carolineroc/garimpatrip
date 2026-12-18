@@ -22,10 +22,15 @@ export async function linkDestination(opts: {
         lon: coords?.lon ?? null,
       }),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      console.warn(`[GarimpaTrip] destino "${opts.label}": o servidor respondeu ${res.status}`);
+      return null;
+    }
     const data = await res.json();
+    if (data?.reason) console.warn(`[GarimpaTrip] destino "${opts.label}": ${data.reason}`); // R6b: diagnóstico
     return (data?.destination as Destination) ?? null;
-  } catch {
+  } catch (err) {
+    console.warn(`[GarimpaTrip] destino "${opts.label}":`, err);
     return null;
   }
 }

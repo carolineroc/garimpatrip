@@ -5,6 +5,7 @@
 // e o site fica com São Paulo (GRU).
 import { NextResponse } from "next/server";
 import { apiFetch } from "@/lib/apiGate";
+import { TRAVELPAYOUTS_WHEREAMI_URL } from "@/lib/externalUrls";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export async function GET(req: Request) {
   const ip = ipDoVisitante(req);
   if (!ip) return NextResponse.json({ origin: null });
   try {
-    const url = `https://www.travelpayouts.com/whereami?locale=pt&ip=${encodeURIComponent(ip)}`;
+    const url = `${TRAVELPAYOUTS_WHEREAMI_URL}?locale=pt&ip=${encodeURIComponent(ip)}`;
     const res = await apiFetch(url, { next: { revalidate: 86400 } }, { timeoutMs: 4000 });
     if (!res.ok) return NextResponse.json({ origin: null });
     const data = (await res.json()) as { iata?: string; name?: string };

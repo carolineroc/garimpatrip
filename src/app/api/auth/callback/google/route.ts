@@ -2,6 +2,7 @@ import { NextResponse, after, type NextRequest } from 'next/server';
 import { recordEvent } from '@/lib/events/server'; // R5
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
+import { GOOGLE_OAUTH_TOKEN_URL } from '@/lib/externalUrls';
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
@@ -46,7 +47,7 @@ export async function GET(request: NextRequest) {
 
   // Troca o código pelo token direto no Google
   const redirectUri = `${origin}/api/auth/callback/google`;
-  const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+  const tokenResponse = await fetch(GOOGLE_OAUTH_TOKEN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({

@@ -1,4 +1,5 @@
 import { trackedFetch } from "@/lib/browserApi";
+import { TRAVELPAYOUTS_AUTOCOMPLETE_URL } from "@/lib/externalUrls";
 export const LOCAL_IATA: Record<string, string> = {
   "sao paulo": "SAO",
   jericoacoara: "JJD",
@@ -277,7 +278,7 @@ export async function resolveIata(
     // Procura em português e, se não achar, em inglês: a Travelpayouts chama
     // Denpasar de "Dempassar Bali" em português e de "Denpasar (Bali)" em inglês.
     for (const locale of ["pt", "en"]) {
-      const url = `https://autocomplete.travelpayouts.com/places2?term=${encodeURIComponent(selectedCity)}&locale=${locale}&types[]=city&types[]=airport`;
+      const url = `${TRAVELPAYOUTS_AUTOCOMPLETE_URL}?term=${encodeURIComponent(selectedCity)}&locale=${locale}&types[]=city&types[]=airport`;
       const res = await fetcher(url, { next: { revalidate: 86400 } } as RequestInit);
       if (!res.ok) continue;
       const data = (await res.json()) as { code?: string; name?: string; type?: string }[];

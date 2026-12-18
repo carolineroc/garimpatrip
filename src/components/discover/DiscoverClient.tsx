@@ -39,6 +39,7 @@ import styles from "@/styles/Discover.module.css";
 import { coordsFor } from "@/lib/placeCoords";
 import { linkDestination } from "@/lib/destinations/client"; // R6
 import { getVisitorOrigin } from "@/lib/visitorOrigin";
+import { BOOKING_SEARCH_URL, BRAVE_SEARCH_URL, CIVITATIS_SEARCH_URL, DUCKDUCKGO_SEARCH_URL, GETYOURGUIDE_SEARCH_URL, GOOGLE_FLIGHTS_URL, GOOGLE_MAPS_SEARCH_URL, GOOGLE_SEARCH_URL, TRIPADVISOR_SEARCH_URL, VIATOR_SEARCH_URL, YOUTUBE_SEARCH_URL } from "@/lib/externalUrls";
 
 const DEFAULT_ORIGIN = "São Paulo (GRU)";
 const DEFAULT_DESTINATION = "Paraty, Brasil";
@@ -961,7 +962,7 @@ export function DiscoverClient({
                     const saved = savedUrls.has(flight.id || flight.url || "");
                     const googleUrl = String(
                       (flight.raw as any)?.google_flights_url ||
-                        `https://www.google.com/travel/flights?q=Voos+para+${cleanDest}&hl=pt-BR&curr=BRL`,
+                        `${GOOGLE_FLIGHTS_URL}?q=Voos+para+${cleanDest}&hl=pt-BR&curr=BRL`,
                     );
 
                     return (
@@ -1125,7 +1126,7 @@ export function DiscoverClient({
                   </p>
                 </div>
                 <a
-                  href={`https://www.booking.com/searchresults.pt-br.html?ss=${encodeURIComponent(cleanDest)}`}
+                  href={`${BOOKING_SEARCH_URL}?ss=${encodeURIComponent(cleanDest)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={styles.bannerBtn}>
@@ -1201,28 +1202,28 @@ export function DiscoverClient({
                 </span>
                 <div className={styles.aggregatorsRow}>
                   <a
-                    href={`https://www.getyourguide.com.br/s/?q=${encodeURIComponent(cleanDest)}`}
+                    href={`${GETYOURGUIDE_SEARCH_URL}?q=${encodeURIComponent(cleanDest)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={styles.aggregatorBtn}>
                     <ExternalLink size={14} /> GetYourGuide
                   </a>
                   <a
-                    href={`https://www.civitatis.com/br/busca?q=${encodeURIComponent(cleanDest)}`}
+                    href={`${CIVITATIS_SEARCH_URL}?q=${encodeURIComponent(cleanDest)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={styles.aggregatorBtn}>
                     <ExternalLink size={14} /> Civitatis
                   </a>
                   <a
-                    href={`https://www.tripadvisor.com.br/Search?q=${encodeURIComponent("passeios em " + cleanDest)}`}
+                    href={`${TRIPADVISOR_SEARCH_URL}?q=${encodeURIComponent("passeios em " + cleanDest)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={styles.aggregatorBtn}>
                     <ExternalLink size={14} /> Tripadvisor
                   </a>
                   <a
-                    href={`https://www.viator.com/searchResults/all?text=${encodeURIComponent(cleanDest)}`}
+                    href={`${VIATOR_SEARCH_URL}?text=${encodeURIComponent(cleanDest)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={styles.aggregatorBtn}>
@@ -1317,7 +1318,7 @@ export function DiscoverClient({
                   <a
                     href={
                       data.food?.fallbackUrls?.tripadvisor ||
-                      `https://www.tripadvisor.com.br/Search?q=${encodeURIComponent("restaurantes " + cleanDest)}`
+                      `${TRIPADVISOR_SEARCH_URL}?q=${encodeURIComponent("restaurantes " + cleanDest)}`
                     }
                     target="_blank"
                     rel="noopener noreferrer"
@@ -1327,7 +1328,7 @@ export function DiscoverClient({
                   <a
                     href={
                       data.food?.fallbackUrls?.googleMaps ||
-                      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("restaurantes em " + cleanDest)}`
+                      `${GOOGLE_MAPS_SEARCH_URL}?api=1&query=${encodeURIComponent("restaurantes em " + cleanDest)}`
                     }
                     target="_blank"
                     rel="noopener noreferrer"
@@ -1506,7 +1507,7 @@ export function DiscoverClient({
                   <a
                     href={
                       webFallback?.google ||
-                      `https://www.google.com/search?q=${encodeURIComponent(`o que fazer em ${fullDestinationForSearch} dicas turismo roteiro`)}`
+                      `${GOOGLE_SEARCH_URL}?q=${encodeURIComponent(`o que fazer em ${fullDestinationForSearch} dicas turismo roteiro`)}`
                     }
                     target="_blank"
                     rel="noopener noreferrer"
@@ -1516,7 +1517,7 @@ export function DiscoverClient({
                   <a
                     href={
                       webFallback?.brave ||
-                      `https://search.brave.com/search?q=${encodeURIComponent(`o que fazer em ${fullDestinationForSearch} dicas turismo roteiro`)}`
+                      `${BRAVE_SEARCH_URL}?q=${encodeURIComponent(`o que fazer em ${fullDestinationForSearch} dicas turismo roteiro`)}`
                     }
                     target="_blank"
                     rel="noopener noreferrer"
@@ -1526,7 +1527,7 @@ export function DiscoverClient({
                   <a
                     href={
                       webFallback?.duckduckgo ||
-                      `https://duckduckgo.com/?q=${encodeURIComponent(`o que fazer em ${fullDestinationForSearch} dicas turismo`)}`
+                      `${DUCKDUCKGO_SEARCH_URL}?q=${encodeURIComponent(`o que fazer em ${fullDestinationForSearch} dicas turismo`)}`
                     }
                     target="_blank"
                     rel="noopener noreferrer"
@@ -1536,7 +1537,7 @@ export function DiscoverClient({
                   <a
                     href={
                       webFallback?.youtube ||
-                      `https://www.youtube.com/results?search_query=${encodeURIComponent(`roteiro viagem ${fullDestinationForSearch}`)}`
+                      `${YOUTUBE_SEARCH_URL}?search_query=${encodeURIComponent(`roteiro viagem ${fullDestinationForSearch}`)}`
                     }
                     target="_blank"
                     rel="noopener noreferrer"
@@ -1546,7 +1547,7 @@ export function DiscoverClient({
                   <a
                     href={
                       webFallback?.tripadvisor ||
-                      `https://www.tripadvisor.com.br/Search?q=${encodeURIComponent(`atrações ${fullDestinationForSearch}`)}`
+                      `${TRIPADVISOR_SEARCH_URL}?q=${encodeURIComponent(`atrações ${fullDestinationForSearch}`)}`
                     }
                     target="_blank"
                     rel="noopener noreferrer"

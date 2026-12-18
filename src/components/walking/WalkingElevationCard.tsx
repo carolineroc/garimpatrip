@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Footprints, AlertTriangle, CheckCircle2, TrendingUp, Navigation, ExternalLink } from 'lucide-react';
+import { OSM_DIRECTIONS_URL } from '@/lib/externalUrls';
 
 interface ElevationPoint {
   distanceM: number;
@@ -254,7 +255,7 @@ export function WalkingElevationCard({
         <a
           href={
             fallbackUrl ||
-            `https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=${startLat}%2C${startLon}%3B${endLat}%2C${endLon}`
+            `${OSM_DIRECTIONS_URL}?engine=fossgis_osrm_foot&route=${startLat}%2C${startLon}%3B${endLat}%2C${endLon}`
           }
           target="_blank"
           rel="noopener noreferrer"

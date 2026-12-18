@@ -1,7 +1,7 @@
 // GT_CORRECOES_CONSOLIDADAS
 async function fetchWikiThumbnail(title: string): Promise<string | null> {
   try {
-    const url = `https://pt.wikipedia.org/w/api.php?action=query&format=json&titles=${encodeURIComponent(title)}&prop=pageimages&pithumbsize=640&origin=*`;
+    const url = `${WIKIPEDIA_API_URL.pt}?action=query&format=json&titles=${encodeURIComponent(title)}&prop=pageimages&pithumbsize=640&origin=*`;
     const res = await getJson<{
       query?: { pages?: Record<string, { thumbnail?: { source?: string } }> };
     }>(url, {
@@ -24,6 +24,7 @@ import type {
 import { cityName, cleanCity, slugifyCity, resolveIata } from "@/lib/iata";
 import { apiFetch, apiJson } from "@/lib/apiGate";
 import { currentDestinationPoint } from "@/lib/destinationPoint";
+import { AVIASALES_SEARCH_URL, AVIASALES_URL, AWESOMEAPI_LAST_URL, BOOKING_SEARCH_URL, BRAVE_SEARCH_API_URL, BRAVE_SEARCH_URL, BUSER_URL, CIVITATIS_SEARCH_URL, CLICKBUS_URL, DEONIBUS_URL, DUCKDUCKGO_SEARCH_URL, EXCHANGE_RATE_API_LATEST_URL, FLIXBUS_BR_URL, FLIXBUS_GLOBAL_URL, GEOAPIFY_GEOCODE_SEARCH_URL, GEOAPIFY_PLACES_URL, GETYOURGUIDE_SEARCH_URL, GOOGLE_FLIGHTS_URL, GOOGLE_MAPS_SEARCH_URL, GOOGLE_SEARCH_URL, OMIO_URL, OPENTRIPMAP_GEONAME_URL, OPENTRIPMAP_RADIUS_URL, OPEN_METEO_FORECAST_URL, OPEN_METEO_GEOCODING_URL, OSM_SEARCH_URL, OSM_URL, OVERPASS_API_URL, ROME2RIO_MAP_URL, TRAVELPAYOUTS_PRICES_FOR_DATES_URL, TRIPADVISOR_SEARCH_URL, VIATOR_SEARCH_URL, WIKIPEDIA_API_URL, WIKIVOYAGE_PT_API_URL, WIKIVOYAGE_PT_PAGE_URL, YOUTUBE_SEARCH_URL } from "@/lib/externalUrls";
 
 const TIMEOUT_MS = 10_000;
 
@@ -63,7 +64,7 @@ export interface GeoPoint {
 //   if (clean.length < 2) return null;
 
 //   try {
-//     const url = `https://api.geoapify.com/v1/geocode/search?text=${encodeURIComponent(clean)}&type=city&lang=pt&limit=1&apiKey=${key}`;
+//     const url = `${GEOAPIFY_GEOCODE_SEARCH_URL}?text=${encodeURIComponent(clean)}&type=city&lang=pt&limit=1&apiKey=${key}`;
 //     const data = await getJson<{
 //       features?: {
 //         properties: { lat: number; lon: number; formatted?: string };
@@ -82,7 +83,7 @@ export interface GeoPoint {
 
 //   if (key) {
 //     try {
-//       const url = `https://api.geoapify.com/v1/geocode/search?text=${encodeURIComponent(clean)}&lang=pt&limit=1&apiKey=${key}`;
+//       const url = `${GEOAPIFY_GEOCODE_SEARCH_URL}?text=${encodeURIComponent(clean)}&lang=pt&limit=1&apiKey=${key}`;
 //       const data = await getJson<{
 //         features?: {
 //           properties: { lat: number; lon: number; formatted?: string };
@@ -97,7 +98,7 @@ export interface GeoPoint {
 
 //   // Fallback Open-Meteo (garante coordenadas exatas para ilhas brasileiras)
 //   try {
-//     const omUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(clean)}&count=1&language=pt&format=json`;
+//     const omUrl = `${OPEN_METEO_GEOCODING_URL}?name=${encodeURIComponent(clean)}&count=1&language=pt&format=json`;
 //     const omData = await getJson<{
 //       results?: Array<{ latitude: number; longitude: number; name: string; country?: string }>;
 //     }>(omUrl, { headers: { "User-Agent": "GarimpaTrip/1.0" } });
@@ -119,7 +120,7 @@ async function geocode(text: string): Promise<GeoPoint | null> {
 
   if (key) {
     try {
-      const url = `https://api.geoapify.com/v1/geocode/search?text=${encodeURIComponent(clean)}&lang=pt&limit=1&apiKey=${key}`;
+      const url = `${GEOAPIFY_GEOCODE_SEARCH_URL}?text=${encodeURIComponent(clean)}&lang=pt&limit=1&apiKey=${key}`;
       const data = await getJson<{
         features?: {
           properties: { lat: number; lon: number; formatted?: string };
@@ -134,7 +135,7 @@ async function geocode(text: string): Promise<GeoPoint | null> {
 
   // Fallback Open-Meteo (garante coordenadas exatas para ilhas brasileiras)
   try {
-    const omUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(clean)}&count=1&language=pt&format=json`;
+    const omUrl = `${OPEN_METEO_GEOCODING_URL}?name=${encodeURIComponent(clean)}&count=1&language=pt&format=json`;
     const omData = await getJson<{
       results?: Array<{
         latitude: number;
@@ -185,15 +186,15 @@ async function geoapifyPlaces(
     const point = await geocode(clean);
     if (!point)
       return { results: [], notice: `Não encontramos "${clean}" no mapa.` };
-    const url = `https://api.geoapify.com/v2/places?categories=${categories}&filter=circle:${point.lon},${point.lat},${opts.radius ?? 8000}&bias=proximity:${point.lon},${point.lat}&limit=${opts.limit ?? 12}&lang=pt&apiKey=${key}`;
+    const url = `${GEOAPIFY_PLACES_URL}?categories=${categories}&filter=circle:${point.lon},${point.lat},${opts.radius ?? 8000}&bias=proximity:${point.lon},${point.lat}&limit=${opts.limit ?? 12}&lang=pt&apiKey=${key}`;
     const data = await getJson<{ features?: GeoapifyPlace[] }>(url);
     const results = (data.features ?? [])
       .filter((f) => f.properties.name)
       .map<SearchResult>((f) => {
         const p = f.properties;
         const placeName = p.name ?? "";
-        const gmapsSearchUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${placeName} ${p.address_line2 || clean}`)}`;
-        const bookingSearchUrl = `https://www.booking.com/searchresults.pt-br.html?ss=${encodeURIComponent(`${placeName} ${clean}`)}`;
+        const gmapsSearchUrl = `${GOOGLE_MAPS_SEARCH_URL}?api=1&query=${encodeURIComponent(`${placeName} ${p.address_line2 || clean}`)}`;
+        const bookingSearchUrl = `${BOOKING_SEARCH_URL}?ss=${encodeURIComponent(`${placeName} ${clean}`)}`;
         const fallbackUrl =
           category === "hotel" ? bookingSearchUrl : gmapsSearchUrl;
 
@@ -258,8 +259,8 @@ export async function searchFlights(
 
   // Quando o destino não possui aeroporto comercial regular
   if (!d) {
-    const googleVoosUrl = `https://www.google.com/travel/flights?q=Voos+para+${encodeURIComponent(cleanDest)}&hl=pt-BR&curr=BRL`;
-    const rome2rioUrl = `https://www.rome2rio.com/pt/map/${encodeURIComponent(cleanOrig || "São Paulo")}/${encodeURIComponent(cleanDest)}?accom_comparison=true`;
+    const googleVoosUrl = `${GOOGLE_FLIGHTS_URL}?q=Voos+para+${encodeURIComponent(cleanDest)}&hl=pt-BR&curr=BRL`;
+    const rome2rioUrl = `${ROME2RIO_MAP_URL}${encodeURIComponent(cleanOrig || "São Paulo")}/${encodeURIComponent(cleanDest)}?accom_comparison=true`;
     return {
       results: [],
       notice: (() => {
@@ -305,7 +306,7 @@ export async function searchFlights(
       params.set("departure_at", departMonth);
     }
     const data = await getJson<{ success: boolean; data?: TpFlight[] }>(
-      `https://api.travelpayouts.com/aviasales/v3/prices_for_dates?${params}`,
+      `${TRAVELPAYOUTS_PRICES_FOR_DATES_URL}?${params}`,
       { headers: { "X-Access-Token": token } },
     );
 
@@ -318,15 +319,15 @@ export async function searchFlights(
 
       // Link Aviasales
       const aviasalesUrl = f.link
-        ? `https://www.aviasales.com${f.link}?marker=${marker}`
-        : `https://www.aviasales.com/search/${o}${dep?.replace(/-/g, "") || ""}${d}1?marker=${marker}`;
+        ? `${AVIASALES_URL}${f.link}?marker=${marker}`
+        : `${AVIASALES_SEARCH_URL}${o}${dep?.replace(/-/g, "") || ""}${d}1?marker=${marker}`;
 
       // Link do Google Voos com as DATAS EXATAS retornadas pela cotação e moeda BRL
-      let googleFlightsUrl = `https://www.google.com/travel/flights?q=Voos+de+${o}+para+${d}&hl=pt-BR&curr=BRL`;
+      let googleFlightsUrl = `${GOOGLE_FLIGHTS_URL}?q=Voos+de+${o}+para+${d}&hl=pt-BR&curr=BRL`;
       if (dep && ret) {
-        googleFlightsUrl = `https://www.google.com/travel/flights?q=Voos+de+${o}+para+${d}+em+${dep}+a+${ret}&hl=pt-BR&curr=BRL`;
+        googleFlightsUrl = `${GOOGLE_FLIGHTS_URL}?q=Voos+de+${o}+para+${d}+em+${dep}+a+${ret}&hl=pt-BR&curr=BRL`;
       } else if (dep) {
-        googleFlightsUrl = `https://www.google.com/travel/flights?q=Voos+de+${o}+para+${d}+em+${dep}&hl=pt-BR&curr=BRL`;
+        googleFlightsUrl = `${GOOGLE_FLIGHTS_URL}?q=Voos+de+${o}+para+${d}+em+${dep}&hl=pt-BR&curr=BRL`;
       }
 
       return {
@@ -351,7 +352,7 @@ export async function searchFlights(
     });
 
 
-    const generalGoogleUrl = `https://www.google.com/travel/flights?q=Voos+de+${o}+para+${d}&hl=pt-BR&curr=BRL`;
+    const generalGoogleUrl = `${GOOGLE_FLIGHTS_URL}?q=Voos+de+${o}+para+${d}&hl=pt-BR&curr=BRL`;
     return {
       results,
       fallbackUrls: { google: generalGoogleUrl },
@@ -380,7 +381,7 @@ export async function searchHotels(
   );
 
   // Adiciona atalho da busca do Booking no topo ou no fallbackUrls
-  const bookingUrl = `https://www.booking.com/searchresults.pt-br.html?ss=${encodeURIComponent(clean)}`;
+  const bookingUrl = `${BOOKING_SEARCH_URL}?ss=${encodeURIComponent(clean)}`;
   resp.fallbackUrls = {
     booking: bookingUrl,
   };
@@ -473,10 +474,10 @@ export async function searchTours(
 
   // URLs públicas dos agregadores de passeios com o destino preenchido
   const aggregatorsUrls = {
-    getyourguide: `https://www.getyourguide.com.br/s/?q=${encodeURIComponent(clean)}`,
-    civitatis: `https://www.civitatis.com/br/busca?q=${encodeURIComponent(clean)}`,
-    tripadvisor: `https://www.tripadvisor.com.br/Search?q=${encodeURIComponent("passeios em " + clean)}`,
-    viator: `https://www.viator.com/searchResults/all?text=${encodeURIComponent(clean)}`,
+    getyourguide: `${GETYOURGUIDE_SEARCH_URL}?q=${encodeURIComponent(clean)}`,
+    civitatis: `${CIVITATIS_SEARCH_URL}?q=${encodeURIComponent(clean)}`,
+    tripadvisor: `${TRIPADVISOR_SEARCH_URL}?q=${encodeURIComponent("passeios em " + clean)}`,
+    viator: `${VIATOR_SEARCH_URL}?text=${encodeURIComponent(clean)}`,
   };
 
   if (!key) {
@@ -495,7 +496,7 @@ export async function searchTours(
     const geo = escolhido
       ? { lat: escolhido.lat, lon: escolhido.lon }
       : await getJson<{ lat?: number; lon?: number; status?: string }>(
-          `https://api.opentripmap.com/0.1/en/places/geoname?name=${encodeURIComponent(clean)}&apikey=${key}`,
+          `${OPENTRIPMAP_GEONAME_URL}?name=${encodeURIComponent(clean)}&apikey=${key}`,
         );
 
     if (geo.lat === undefined || geo.lon === undefined) {
@@ -507,7 +508,7 @@ export async function searchTours(
     }
 
     const places = await getJson<OtmPlace[]>(
-      `https://api.opentripmap.com/0.1/en/places/radius?radius=${TOURS_RADIUS_M}&lon=${geo.lon}&lat=${geo.lat}&kinds=interesting_places&rate=2&format=json&limit=300&apikey=${key}`,
+      `${OPENTRIPMAP_RADIUS_URL}?radius=${TOURS_RADIUS_M}&lon=${geo.lon}&lat=${geo.lat}&kinds=interesting_places&rate=2&format=json&limit=300&apikey=${key}`,
     );
 
     // Sem nomes repetidos; mais populares primeiro e, no empate, os mais perto.
@@ -538,10 +539,10 @@ export async function searchTours(
 
     const results = mixed.map<SearchResult>((p) => {
       const placeName = p.name.trim();
-      const gygSearchUrl = `https://www.getyourguide.com.br/s/?q=${encodeURIComponent(`${placeName} ${clean}`)}`;
+      const gygSearchUrl = `${GETYOURGUIDE_SEARCH_URL}?q=${encodeURIComponent(`${placeName} ${clean}`)}`;
       const mapUrl = p.point
-        ? `https://www.google.com/maps/search/?api=1&query=${p.point.lat},${p.point.lon}`
-        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${placeName} ${clean}`)}`;
+        ? `${GOOGLE_MAPS_SEARCH_URL}?api=1&query=${p.point.lat},${p.point.lon}`
+        : `${GOOGLE_MAPS_SEARCH_URL}?api=1&query=${encodeURIComponent(`${placeName} ${clean}`)}`;
 
       return {
         id: `otm-${p.xid}`,
@@ -602,8 +603,8 @@ export async function searchFood(
     { radius: 10000, limit: 45 },
   );
   resp.fallbackUrls = {
-    tripadvisor: `https://www.tripadvisor.com.br/Search?q=${encodeURIComponent("restaurantes " + clean)}`,
-    googleMaps: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("restaurantes em " + clean)}`,
+    tripadvisor: `${TRIPADVISOR_SEARCH_URL}?q=${encodeURIComponent("restaurantes " + clean)}`,
+    googleMaps: `${GOOGLE_MAPS_SEARCH_URL}?api=1&query=${encodeURIComponent("restaurantes em " + clean)}`,
   };
   return resp;
 }
@@ -656,7 +657,7 @@ async function searchFerryTerminals(
   const query = `[out:json][timeout:12];(node[amenity=ferry_terminal](around:${radius},${point.lat},${point.lon});way[amenity=ferry_terminal](around:${radius},${point.lat},${point.lon});relation[amenity=ferry_terminal](around:${radius},${point.lat},${point.lon});node[waterway=dock](around:${radius},${point.lat},${point.lon});way[waterway=dock](around:${radius},${point.lat},${point.lon});node[leisure=boat_rental](around:${radius},${point.lat},${point.lon}););out center tags 12;`;
   try {
     const response = await apiFetch(
-      `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`,
+      `${OVERPASS_API_URL}?data=${encodeURIComponent(query)}`,
       {
         headers: {
           "User-Agent": "GarimpaTrip/1.0 (contato@garimpatrip.com.br)",
@@ -690,8 +691,8 @@ async function searchFerryTerminals(
             : "Doca / terminal náutico";
       const mapUrl =
         lat != null && lon != null
-          ? `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`
-          : `https://www.openstreetmap.org/search?query=${encodeURIComponent(name + " " + destination)}`;
+          ? `${OSM_URL}?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`
+          : `${OSM_SEARCH_URL}?query=${encodeURIComponent(name + " " + destination)}`;
       return {
         id: `osm-nautical-${element.type}-${element.id}`,
         category: "transport" as const,
@@ -727,7 +728,7 @@ export async function searchTransport(
   const slugOrig = slugifyCity(cleanOrig);
   const slugDest = slugifyCity(cleanDest);
   const market = transportMarket(destinationFull);
-  const rome2rioUrl = `https://www.rome2rio.com/pt/map/${encodeURIComponent(cleanOrig)}/${encodeURIComponent(cleanDest)}?accom_comparison=true`;
+  const rome2rioUrl = `${ROME2RIO_MAP_URL}${encodeURIComponent(cleanOrig)}/${encodeURIComponent(cleanDest)}?accom_comparison=true`;
   const transportCards: SearchResult[] = [];
   const normDest = destination
     .normalize("NFD")
@@ -763,14 +764,14 @@ export async function searchTransport(
         "Consulte empresas e buscadores rodoviários; disponibilidade e horários variam por rota.",
       price: null,
       currency: "BRL",
-      url: "https://www.clickbus.com.br",
+      url: CLICKBUS_URL,
       raw: {
         type: "bus_hub",
         partnerLinks: [
-          { name: "ClickBus", url: "https://www.clickbus.com.br" },
-          { name: "DeÔnibus", url: "https://deonibus.com" },
-          { name: "Buser", url: "https://www.buser.com.br" },
-          { name: "FlixBus", url: "https://www.flixbus.com.br" },
+          { name: "ClickBus", url: CLICKBUS_URL },
+          { name: "DeÔnibus", url: DEONIBUS_URL },
+          { name: "Buser", url: BUSER_URL },
+          { name: "FlixBus", url: FLIXBUS_BR_URL },
         ],
       },
     });
@@ -785,13 +786,13 @@ export async function searchTransport(
         "Consulte empresas e buscadores rodoviários para viagens na América do Sul.",
       price: null,
       currency: "BRL",
-      url: "https://www.clickbus.com.br",
+      url: CLICKBUS_URL,
       raw: {
         type: "bus_hub",
         partnerLinks: [
-          { name: "ClickBus", url: "https://www.clickbus.com.br" },
-          { name: "DeÔnibus", url: "https://deonibus.com" },
-          { name: "FlixBus", url: "https://www.flixbus.com.br" },
+          { name: "ClickBus", url: CLICKBUS_URL },
+          { name: "DeÔnibus", url: DEONIBUS_URL },
+          { name: "FlixBus", url: FLIXBUS_BR_URL },
         ],
       },
     });
@@ -806,12 +807,12 @@ export async function searchTransport(
         "Consulte conexões de ônibus e trem disponíveis no destino; os sites parceiros podem pedir que você informe a rota.",
       price: null,
       currency: "BRL",
-      url: "https://global.flixbus.com",
+      url: FLIXBUS_GLOBAL_URL,
       raw: {
         type: "bus_hub",
         partnerLinks: [
-          { name: "FlixBus", url: "https://global.flixbus.com" },
-          { name: "Omio", url: "https://www.omio.com.br" },
+          { name: "FlixBus", url: FLIXBUS_GLOBAL_URL },
+          { name: "Omio", url: OMIO_URL },
         ],
       },
     });
@@ -881,16 +882,16 @@ export async function searchWeb(destination: string): Promise<SearchResponse> {
   const city = cleanCity(destination).trim();
   const query = `o que fazer em ${fullPlace} dicas turismo roteiro`;
   const fallbackUrls = {
-    google: `https://www.google.com/search?q=${encodeURIComponent(query)}`,
-    brave: `https://search.brave.com/search?q=${encodeURIComponent(query)}`,
-    duckduckgo: `https://duckduckgo.com/?q=${encodeURIComponent(query)}`,
-    youtube: `https://www.youtube.com/results?search_query=${encodeURIComponent(`roteiro viagem ${fullPlace}`)}`,
-    tripadvisor: `https://www.tripadvisor.com.br/Search?q=${encodeURIComponent(`atrações ${fullPlace}`)}`,
+    google: `${GOOGLE_SEARCH_URL}?q=${encodeURIComponent(query)}`,
+    brave: `${BRAVE_SEARCH_URL}?q=${encodeURIComponent(query)}`,
+    duckduckgo: `${DUCKDUCKGO_SEARCH_URL}?q=${encodeURIComponent(query)}`,
+    youtube: `${YOUTUBE_SEARCH_URL}?search_query=${encodeURIComponent(`roteiro viagem ${fullPlace}`)}`,
+    tripadvisor: `${TRIPADVISOR_SEARCH_URL}?q=${encodeURIComponent(`atrações ${fullPlace}`)}`,
   };
   const results: SearchResult[] = [];
   const seen = new Set<string>();
   try {
-    const searchUrl = `https://pt.wikivoyage.org/w/api.php?action=query&format=json&generator=search&gsrsearch=${encodeURIComponent(city)}&gsrlimit=6&prop=extracts|pageimages|info&exintro=1&explaintext=1&exchars=700&piprop=thumbnail&pithumbsize=640&inprop=url&origin=*`;
+    const searchUrl = `${WIKIVOYAGE_PT_API_URL}?action=query&format=json&generator=search&gsrsearch=${encodeURIComponent(city)}&gsrlimit=6&prop=extracts|pageimages|info&exintro=1&explaintext=1&exchars=700&piprop=thumbnail&pithumbsize=640&inprop=url&origin=*`;
     const data = await getJson<{
       query?: {
         pages?: Record<
@@ -920,7 +921,7 @@ export async function searchWeb(destination: string): Promise<SearchResponse> {
       const pageUrl =
         page.canonicalurl ||
         page.fullurl ||
-        `https://pt.wikivoyage.org/wiki/${encodeURIComponent(pageTitle)}`;
+        `${WIKIVOYAGE_PT_PAGE_URL}${encodeURIComponent(pageTitle)}`;
       const exact = pageTitle
         .toLocaleLowerCase("pt-BR")
         .includes(city.toLocaleLowerCase("pt-BR"));
@@ -943,7 +944,7 @@ export async function searchWeb(destination: string): Promise<SearchResponse> {
       });
       seen.add(String(page.pageid));
       try {
-        const sectionUrl = `https://pt.wikivoyage.org/w/api.php?action=parse&format=json&pageid=${page.pageid}&prop=sections&origin=*`;
+        const sectionUrl = `${WIKIVOYAGE_PT_API_URL}?action=parse&format=json&pageid=${page.pageid}&prop=sections&origin=*`;
         const sectionData = await getJson<{
           parse?: {
             sections?: Array<{ index: string; line: string; level: string }>;
@@ -992,7 +993,7 @@ export async function searchWeb(destination: string): Promise<SearchResponse> {
           const selected = group.section[0];
           if (!selected) continue;
           try {
-            const detailUrl = `https://pt.wikivoyage.org/w/api.php?action=parse&format=json&pageid=${page.pageid}&section=${encodeURIComponent(selected.index)}&prop=text&disabletoc=1&disableeditsection=1&origin=*` /* Etapa 2c2: sem índice */;
+            const detailUrl = `${WIKIVOYAGE_PT_API_URL}?action=parse&format=json&pageid=${page.pageid}&section=${encodeURIComponent(selected.index)}&prop=text&disabletoc=1&disableeditsection=1&origin=*` /* Etapa 2c2: sem índice */;
             const detail = await getJson<{
               parse?: { text?: { "*"?: string } };
             }>(detailUrl, {
@@ -1049,7 +1050,7 @@ export async function searchWeb(destination: string): Promise<SearchResponse> {
           results?: { title: string; url: string; description?: string }[];
         };
       }>(
-        `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&country=BR&search_lang=pt-br&count=8`,
+        `${BRAVE_SEARCH_API_URL}?q=${encodeURIComponent(query)}&country=BR&search_lang=pt-br&count=8`,
         {
           headers: {
             "X-Subscription-Token": process.env.BRAVE_SEARCH_API_KEY!,
@@ -1122,7 +1123,7 @@ export async function fetchWeather(
     const point = await geocode(destination);
     if (!point) return null;
 
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${point.lat}&longitude=${point.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=3`;
+    const url = `${OPEN_METEO_FORECAST_URL}?latitude=${point.lat}&longitude=${point.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=3`;
     const data = await getJson<{
       current?: {
         temperature_2m: number;
@@ -1175,7 +1176,7 @@ export async function fetchCurrencyRates(): Promise<CurrencyRates> {
   try {
     const data = await getJson<
       Record<string, { bid: string; create_date: string }>
-    >("https://economia.awesomeapi.com.br/last/USD-BRL,EUR-BRL,ARS-BRL");
+    >(`${AWESOMEAPI_LAST_URL}USD-BRL,EUR-BRL,ARS-BRL`);
     const n = (k: string) => (data[k]?.bid ? Number(data[k].bid) : null);
     return {
       USD_BRL: n("USDBRL"),
@@ -1212,7 +1213,7 @@ export async function fetchRatesToBRL(codes: string[]): Promise<RatesToBRL> {
 
   try {
     const data = await getJson<Record<string, { bid: string; create_date: string }>>(
-      `https://economia.awesomeapi.com.br/last/${wanted.map((c) => `${c}-BRL`).join(",")}`,
+      `${AWESOMEAPI_LAST_URL}${wanted.map((c) => `${c}-BRL`).join(",")}`,
     );
     for (const c of wanted) {
       const row = data[`${c}BRL`];
@@ -1230,7 +1231,7 @@ export async function fetchRatesToBRL(codes: string[]): Promise<RatesToBRL> {
   if (missing.length > 0) {
     try {
       const data = await getJson<{ result: string; time_last_update_utc?: string; rates?: Record<string, number> }>(
-        "https://open.er-api.com/v6/latest/BRL",
+        `${EXCHANGE_RATE_API_LATEST_URL}BRL`,
       );
       if (data.result !== "success" || !data.rates) throw new Error("sem cotações");
       for (const c of missing) {

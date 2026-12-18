@@ -35,9 +35,15 @@ const COLUMNS =
 
 const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
 
-export async function resolveDestination(input: ResolveInput): Promise<Destination | null> {
+/** Motivos de falha, para o diagnóstico (vão no JSON da rota e no console do navegador). */
+export type Diag = string[];
+
+export async function resolveDestination(input: ResolveInput, diag: Diag = []): Promise<Destination | null> {
   const name = placeNameFromLabel(input.label);
-  if (name.length < 2) return null;
+  if (name.length < 2) {
+    diag.push("nome do destino vazio");
+    return null;
+  }
   const countryHint = countryFromLabel(input.label);
   let lat = num(input.lat);
   let lon = num(input.lon);
@@ -46,6 +52,7 @@ export async function resolveDestination(input: ResolveInput): Promise<Destinati
   const iata = input.iata && /^[A-Za-z]{3}$/.test(input.iata) ? input.iata.toUpperCase() : null;
 
   const admin = getSupabaseAdmin();
+  if (!admin) diag.push("SUPABASE_SERVICE_ROLE_KEY ausente: o destino aparece, mas não fica gravado");
 
   // 1. Já existe?
   const existing = admin ? await findExisting(admin, name, lat, lon, countryHint) : null;
@@ -55,10 +62,13 @@ export async function resolveDestination(input: ResolveInput): Promise<Destinati
   }
 
   // 2. Fuso e país pelo GeoNames
-  const geo = await geoLookup(name, input.label, lat, lon);
-  if (!geo) return null;
+  // R6b: se o GeoNames falhar, usa as coordenadas da página da Wikipédia (a foto e o clima aparecem mesmo assim)
+  const geo = (await geoLookup(name, input.label, lat, lon, diag)) ?? (await wikiLookup(name, lat, lon, diag));
+  if (!geo) {
+    diag.push("lugar não encontrado no GeoNames nem na Wikipédia");
+    return null;
+  }
   const country = countryHint && !geo.countryName ? countryHint : geo.countryName || countryHint || "";
-  if (!country) return null;
 
   // Pode já existir com o mesmo nome e país (ex.: escolhido de outro jeito na busca)
   if (admin) {
@@ -85,13 +95,17 @@ export async function resolveDestination(input: ResolveInput): Promise<Destinati
     photo_fetched_at: new Date().toISOString(),
   };
 
-  // 4. Grava (sem a chave do servidor, devolve sem gravar: a faixa aparece, mas a viagem não fica ligada)
-  if (!admin) return { id: "", ...row } as Destination;
+  // 4. Grava. Sem a chave do servidor ou sem país, devolve sem gravar: a faixa aparece, mas a viagem não fica ligada
+  if (!admin || !country) {
+    if (!country) diag.push("país não identificado: destino não gravado");
+    return { id: "", ...row } as Destination;
+  }
   const { data, error } = await admin.from("destinations").insert(row).select(COLUMNS).single();
   if (error) {
     if (error.code === "23505") return findExisting(admin, name, null, null, country);
     console.error("destinations: não foi possível gravar", error.message);
-    return null;
+    diag.push(`não foi possível gravar em destinations: ${error.message}`);
+    return { id: "", ...row } as Destination;
   }
   return data as Destination;
 }
@@ -134,10 +148,11 @@ interface GeoInfo {
   countryCode: string | null;
 }
 
-async function geoLookup(name: string, label: string, lat: number | null, lon: number | null): Promise<GeoInfo | null> {
+async function geoLookup(name: string, label: string, lat: number | null, lon: number | null, diag: Diag): Promise<GeoInfo | null> {
   const user = process.env.GEONAMES_USERNAME;
   if (!user) {
-    console.warn("GEONAMES_USERNAME não configurado: o destino fica sem fuso e sem foto.");
+    console.warn("GEONAMES_USERNAME não configurado: o destino fica sem fuso.");
+    diag.push("GEONAMES_USERNAME não configurado");
     return null;
   }
   try {
@@ -145,10 +160,14 @@ async function geoLookup(name: string, label: string, lat: number | null, lon: n
       // Coordenadas da lista: só falta o fuso e o país
       const qs = new URLSearchParams({ lat: String(lat), lng: String(lon), username: user });
       const res = await apiFetch(`${GEONAMES_TIMEZONE_URL}?${qs}`, { headers: HEADERS, next: { revalidate: 86400 } }, { destination: name });
-      if (!res.ok) return null;
+      if (!res.ok) {
+        diag.push(`GeoNames fuso: HTTP ${res.status}`);
+        return null;
+      }
       const d = await res.json();
       if (d?.status) {
         console.error(`GeoNames timezone: ${d.status.message}`);
+        diag.push(`GeoNames fuso: ${d.status.message}`);
         return null;
       }
       const code = d?.countryCode ? String(d.countryCode) : null;
@@ -166,10 +185,21 @@ async function geoLookup(name: string, label: string, lat: number | null, lon: n
     });
     for (const fc of ["P", "T", "L", "H", "A"]) qs.append("featureClass", fc);
     const res = await apiFetch(`${GEONAMES_SEARCH_URL}?${qs}`, { headers: HEADERS, next: { revalidate: 86400 } }, { destination: name });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      diag.push(`GeoNames busca: HTTP ${res.status}`);
+      return null;
+    }
     const d = await res.json();
+    if (d?.status) {
+      console.error(`GeoNames busca: ${d.status.message}`);
+      diag.push(`GeoNames busca: ${d.status.message}`);
+      return null;
+    }
     const g = Array.isArray(d?.geonames) ? d.geonames[0] : null;
-    if (!g) return null;
+    if (!g) {
+      diag.push("GeoNames busca: nenhum resultado");
+      return null;
+    }
     const code = g.countryCode ? String(g.countryCode) : null;
     return {
       lat: Number(g.lat),
@@ -180,8 +210,37 @@ async function geoLookup(name: string, label: string, lat: number | null, lon: n
     };
   } catch (err) {
     console.error("GeoNames (destino):", err instanceof Error ? err.message : err);
+    diag.push(`GeoNames: ${err instanceof Error ? err.message : String(err)}`);
     return null;
   }
+}
+
+/** R6b: reserva quando o GeoNames falha: coordenadas da página da Wikipédia (português, depois inglês). Sem fuso e sem país. */
+async function wikiLookup(name: string, lat: number | null, lon: number | null, diag: Diag): Promise<GeoInfo | null> {
+  if (lat !== null && lon !== null) return { lat, lon, timezone: null, countryCode: null, countryName: null };
+  for (const lang of ["pt", "en"] as const) {
+    try {
+      const qs = new URLSearchParams({
+        action: "query",
+        format: "json",
+        formatversion: "2",
+        redirects: "1",
+        prop: "coordinates|pageprops",
+        ppprop: "disambiguation",
+        titles: name,
+      });
+      const res = await apiFetch(`${WIKIPEDIA_API_URL[lang]}?${qs}`, { headers: HEADERS, next: { revalidate: 2592000 } }, { destination: name });
+      if (!res.ok) continue;
+      const d = await res.json();
+      const page = d?.query?.pages?.[0];
+      const c = page?.coordinates?.[0];
+      if (!page || page.missing || page.pageprops?.disambiguation !== undefined || !c) continue;
+      return { lat: Number(c.lat), lon: Number(c.lon), timezone: null, countryCode: null, countryName: null };
+    } catch (err) {
+      diag.push(`Wikipédia (${lang}): ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  return null;
 }
 
 interface Photo {

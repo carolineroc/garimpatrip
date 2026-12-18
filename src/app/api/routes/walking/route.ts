@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server';
 import { calculateWalkingElevation } from '@/lib/openrouteservice';
 import { QuotaBlockedError } from '@/lib/apiGate';
+import { OSM_DIRECTIONS_URL } from '@/lib/externalUrls';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -18,7 +19,7 @@ export async function GET(request: Request) {
   }
 
   const fallbackUrl =
-    'https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=' +
+    `${OSM_DIRECTIONS_URL}?engine=fossgis_osrm_foot&route=` +
     startLat + '%2C' + startLon + '%3B' + endLat + '%2C' + endLon;
 
   try {

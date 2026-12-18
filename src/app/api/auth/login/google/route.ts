@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
+import { GOOGLE_OAUTH_AUTH_URL } from '@/lib/externalUrls';
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
 
   const redirectUri = `${origin}/api/auth/callback/google`;
 
-  const googleAuthUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  const googleAuthUrl = new URL(GOOGLE_OAUTH_AUTH_URL);
   googleAuthUrl.searchParams.set('client_id', clientId);
   googleAuthUrl.searchParams.set('redirect_uri', redirectUri);
   googleAuthUrl.searchParams.set('response_type', 'code');

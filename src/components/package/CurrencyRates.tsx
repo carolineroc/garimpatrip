@@ -6,6 +6,7 @@ import React from 'react';
 import styles from '@/styles/Package.module.css';
 import { currencyName, formatMoney, formatRateBRL } from '@/lib/currency';
 import type { RatesState } from '@/hooks/useRates';
+import { EXCHANGERATE_API_CREDIT_URL } from '@/lib/externalUrls';
 
 interface Props {
   rates: RatesState;
@@ -65,7 +66,7 @@ export function CurrencyRates({ rates, local, placeName, domestic }: Props) {
       <p className={styles.rateDate}>
         Cotação comercial{rates.updatedAt ? `, atualizada em ${rates.updatedAt}` : ''}. Dólar turismo, casa de câmbio e compras no cartão costumam sair mais caros.
         {(rates.source === 'exchangerate-api' || rates.source === 'misto') && (
-          <> <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">Rates By Exchange Rate API</a></>
+          <> <a href={EXCHANGERATE_API_CREDIT_URL} target="_blank" rel="noopener noreferrer">Rates By Exchange Rate API</a></>
         )}
       </p>
     </div>

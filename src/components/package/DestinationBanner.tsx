@@ -1,7 +1,7 @@
 'use client';
-// R6: faixa do topo do Meu Pacote: foto do destino (Wikimedia, com crédito) e o clima num cartão de vidro.
+// R6: banner do topo do Meu Pacote: foto do destino (Wikimedia, com crédito), título e o clima num cartão de vidro.
 import { MONTH_NAMES, climateEmoji, weatherEmoji, type WeatherResult } from '@/lib/weather';
-import { MET_NORWAY_CREDIT_URL, NASA_POWER_CREDIT_URL } from '@/lib/externalUrls';
+import { MET_NORWAY_CREDIT_URL, NASA_POWER_CREDIT_URL, WIKIMEDIA_COMMONS_URL } from '@/lib/externalUrls';
 import { dayLabel } from '@/lib/calendar';
 import type { Destination } from '@/types';
 import styles from '@/styles/Package.module.css';
@@ -17,28 +17,31 @@ export function DestinationBanner({
   weather: WeatherResult | null;
   loading: boolean;
 }) {
+  // R6b: o banner é o topo da página: foto do destino com "Meu Pacote: Cidade" dentro e o clima em vidro à direita
   const photo = destination?.photo_url;
   const place = destination ? [destination.name, destination.country].filter(Boolean).join(', ') : name;
   return (
-    <section className={styles.banner} aria-label={`Destino: ${place}`}>
-      <div
-        className={styles.bannerPhoto}
-        style={photo ? { backgroundImage: `url("${photo.replace(/"/g, '%22')}")` } : undefined}
-        role={photo ? 'img' : undefined}
-        aria-label={photo ? `Foto de ${destination?.name}` : undefined}
-      />
+    <section className={`${styles.banner} ${photo ? styles.bannerWithPhoto : ''}`} aria-label={`Destino: ${place}`}>
+      {photo && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className={styles.bannerPhoto} src={photo} alt={`Foto de ${destination?.name}`} loading="eager" />
+      )}
       <div className={styles.bannerShade} />
       <div className={styles.bannerContent}>
         <div className={styles.bannerPlace}>
-          <strong>{destination?.name || name}</strong>
-          {destination?.country && <span>{destination.country}</span>}
+          <span className={styles.bannerBadge}>Pacote Oficial</span>
+          <h1 className={styles.bannerTitle}>Meu Pacote: {name}</h1>
+          <p className={styles.bannerSubtitle}>
+            {destination?.country ? `${destination.country} · ` : ''}
+            Tudo que foi decidido para a viagem, organizado nas 11 áreas, com custos, status de reserva e roteiro diário.
+          </p>
         </div>
         <WeatherGlass weather={weather} loading={loading && !destination} />
       </div>
       {photo && destination?.photo_credit && (
         <a
           className={styles.bannerCredit}
-          href={destination.photo_page_url || 'https://commons.wikimedia.org/'}
+          href={destination.photo_page_url || WIKIMEDIA_COMMONS_URL}
           target="_blank"
           rel="noopener noreferrer">
           Foto: {destination.photo_credit} · Wikimedia Commons

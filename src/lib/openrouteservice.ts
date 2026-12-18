@@ -1,5 +1,6 @@
 import 'server-only';
 import { apiFetch, QuotaBlockedError } from '@/lib/apiGate';
+import { OPENROUTESERVICE_WALKING_URL } from '@/lib/externalUrls';
 
 export interface ElevationPoint {
   distanceM: number;
@@ -31,7 +32,7 @@ export async function calculateWalkingElevation(
   }
 
   // Endereço oficial atualizado da HeiGIT / OpenRouteService
-  const url = 'https://api.heigit.org/openrouteservice/v2/directions/foot-walking/geojson';
+  const url = OPENROUTESERVICE_WALKING_URL;
 
   try {
     const res = await apiFetch(url, {

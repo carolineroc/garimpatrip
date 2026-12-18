@@ -4,6 +4,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { GarimpaToaster } from "@/components/layout/GarimpaToaster";
 import { PageViewTracker } from "@/components/layout/PageViewTracker"; // R5
 import { Footer } from "@/components/layout/Footer"; // R5
+import { TP_EMBED_SCRIPT_URL } from "@/lib/externalUrls";
 import "@/styles/globals.css";
 // import Script from "next/script";
 
@@ -38,7 +39,7 @@ export default function RootLayout({
                 var script = document.createElement("script");
                 script.async = 1;
                 script.setAttribute("data-cmp-ab","2");
-                script.src = 'https://tp-em.com/NTk2MzMw.js?t=596330';
+                script.src = '${TP_EMBED_SCRIPT_URL}?t=596330';
                 document.head.appendChild(script);
             })();
           `,

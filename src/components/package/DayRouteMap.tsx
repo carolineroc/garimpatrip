@@ -15,6 +15,7 @@ import { isCopy } from "@/lib/calendarCopies";
 import { destOf } from "@/lib/itemKinds";
 import { km } from "@/lib/autoOrganize";
 import { trackedFetch } from "@/lib/browserApi"; // R2a: registra a chamada no painel
+import { GOOGLE_MAPS_DIR_URL, GOOGLE_MAPS_SEARCH_URL, LEAFLET_CSS_URL, LEAFLET_JS_URL, OPENTOPOMAP_TILES_URL, OPENTOPOMAP_URL, OPEN_METEO_GEOCODING_URL, OSM_COPYRIGHT_URL, OSM_TILES_URL } from "@/lib/externalUrls";
 
 declare global {
   interface Window {
@@ -118,7 +119,7 @@ function dayStops(items: PackageItem[], d: string): { stops: Stop[]; noAddress: 
 function googleLinks(stops: Stop[]): string[] {
   if (stops.length === 0) return [];
   if (stops.length === 1)
-    return [`https://www.google.com/maps/search/?api=1&query=${stops[0].lat},${stops[0].lon}`];
+    return [`${GOOGLE_MAPS_SEARCH_URL}?api=1&query=${stops[0].lat},${stops[0].lon}`];
   const links: string[] = [];
   const MAX = 11;
   for (let n = 0; n < stops.length - 1; n += MAX - 1) {
@@ -127,7 +128,7 @@ function googleLinks(stops: Stop[]): string[] {
     const p = (s: Stop) => `${s.lat},${s.lon}`;
     const mid = part.slice(1, -1).map(p).join("|");
     links.push(
-      `https://www.google.com/maps/dir/?api=1&origin=${p(part[0])}&destination=${p(part[part.length - 1])}` +
+      `${GOOGLE_MAPS_DIR_URL}?api=1&origin=${p(part[0])}&destination=${p(part[part.length - 1])}` +
         (mid ? `&waypoints=${encodeURIComponent(mid)}` : ""),
     );
   }
@@ -192,7 +193,7 @@ export function DayRouteMap({ days, items, destCity }: Props) {
       const link = document.createElement("link");
       link.id = cssId;
       link.rel = "stylesheet";
-      link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+      link.href = LEAFLET_CSS_URL;
       document.head.appendChild(link);
     }
     if (window.L) {
@@ -205,7 +206,7 @@ export function DayRouteMap({ days, items, destCity }: Props) {
     if (!script) {
       script = document.createElement("script");
       script.id = scriptId;
-      script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+      script.src = LEAFLET_JS_URL;
       script.async = true;
       document.body.appendChild(script);
     }
@@ -235,13 +236,13 @@ export function DayRouteMap({ days, items, destCity }: Props) {
     if (!ready || !map) return;
     if (baseRef.current) map.removeLayer(baseRef.current);
     baseRef.current = relief
-      ? window.L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
+      ? window.L.tileLayer(OPENTOPOMAP_TILES_URL, {
           attribution:
-            'Relevo: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA) · &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+            `Relevo: &copy; <a href="${OPENTOPOMAP_URL}">OpenTopoMap</a> (CC-BY-SA) · &copy; <a href="${OSM_COPYRIGHT_URL}">OpenStreetMap</a>`,
           maxZoom: 17,
         })
-      : window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      : window.L.tileLayer(OSM_TILES_URL, {
+          attribution: `&copy; <a href="${OSM_COPYRIGHT_URL}">OpenStreetMap</a>`,
           maxZoom: 19,
         });
     baseRef.current.addTo(map);
@@ -261,7 +262,7 @@ export function DayRouteMap({ days, items, destCity }: Props) {
 
     if (stops.length === 0) {
       // Sem paradas: centraliza no destino
-      trackedFetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=pt&format=json`)
+      trackedFetch(`${OPEN_METEO_GEOCODING_URL}?name=${encodeURIComponent(city)}&count=1&language=pt&format=json`)
         .then((r) => r.json())
         .then((data) => {
           const hit = data?.results?.[0];
@@ -286,7 +287,7 @@ export function DayRouteMap({ days, items, destCity }: Props) {
         iconAnchor: [14, 14],
         popupAnchor: [0, -14],
       });
-      const gmaps = `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}`;
+      const gmaps = `${GOOGLE_MAPS_SEARCH_URL}?api=1&query=${s.lat},${s.lon}`;
       const tag = s.role === "hotel-start" ? "Saída (hospedagem)" : s.role === "hotel-end" ? "Volta (hospedagem)" : "";
       const popup = `
         <div style="font-size:13px;line-height:1.4;min-width:190px;">
