@@ -1,4 +1,5 @@
-import { NextResponse, type NextRequest } from 'next/server';
+import { NextResponse, after, type NextRequest } from 'next/server';
+import { recordEvent } from '@/lib/events/server'; // R5
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 
@@ -106,6 +107,16 @@ export async function GET(request: NextRequest) {
     .eq('id', data.user.id);
 
   response.cookies.set('oauth_state', '', { maxAge: 0, path: '/' });
+
+  // R5: primeiro acesso = cadastro (conta criada agora); senão é login de quem volta
+  const user = data.user;
+  const isNew = Date.now() - Date.parse(user.created_at) < 2 * 60 * 1000;
+  after(() => recordEvent(request, {
+    event_type: isNew ? 'signup' : 'login',
+    page_path: next,
+    user_id: user.id,
+    metadata: { provider: 'google' },
+  }));
 
   return response;
 }

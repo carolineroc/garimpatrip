@@ -2,6 +2,8 @@ import React from "react";
 import type { Metadata, Viewport } from "next";
 import { Navbar } from "@/components/layout/Navbar";
 import { GarimpaToaster } from "@/components/layout/GarimpaToaster";
+import { PageViewTracker } from "@/components/layout/PageViewTracker"; // R5
+import { Footer } from "@/components/layout/Footer"; // R5
 import "@/styles/globals.css";
 // import Script from "next/script";
 
@@ -46,7 +48,9 @@ export default function RootLayout({
       <body suppressHydrationWarning>
         <Navbar />
         {children}
+        <Footer />
         <GarimpaToaster />
+        <PageViewTracker />
       </body>
     </html>
   );

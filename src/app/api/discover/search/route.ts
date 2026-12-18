@@ -1,5 +1,6 @@
 // GET /api/discover/search?origin=...&destination=...&month=AAAA-MM
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
+import { currentUserId, recordEvent } from '@/lib/events/server'; // R5
 import {
   searchFlights,
   searchHotels,
@@ -53,6 +54,31 @@ export async function GET(request: Request) {
     ...(transport.results || []),
     ...(web.results || []),
   ];
+
+  // R5: grava a busca depois de responder (não atrasa a tela)
+  after(async () => {
+    await recordEvent(request, {
+      event_type: 'search',
+      page_path: '/discover',
+      destination,
+      origin,
+      search_term: destination,
+      found_results: allResults.length > 0,
+      user_id: await currentUserId(),
+      metadata: {
+        month: month || null,
+        picked_from_list: Boolean(point),
+        results: {
+          voos: flights.results?.length || 0,
+          hoteis: hotels.results?.length || 0,
+          passeios: tours.results?.length || 0,
+          comida: food.results?.length || 0,
+          transporte: transport.results?.length || 0,
+          web: web.results?.length || 0,
+        },
+      },
+    });
+  });
 
   return NextResponse.json({
     origin,

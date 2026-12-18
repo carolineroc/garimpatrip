@@ -2,6 +2,7 @@
 // Tela Descobrir: busca multi-provedores com autocomplete, categorias claras e integração de rotas/experiências.
 import React, { useState, useEffect } from "react";
 import { toast } from "sonner";
+import { trackEvent } from "@/lib/events/client"; // R5
 import Link from "next/link";
 import {
   Search,
@@ -358,6 +359,7 @@ export function DiscoverClient({
         .single();
 
       if (error) throw error;
+      trackEvent("trip_created", { destination: destCity, source: "descobrir" }); // R5
       await reload();
       setSelectedId(trip.id);
       setMessage({
@@ -490,6 +492,7 @@ export function DiscoverClient({
         },
       ]);
       if (error) throw error;
+      trackEvent("package_item_added", { source: "descobrir", category_id: 1, count: 2 }); // R5
 
       setSavedUrls((prev) => new Set(prev).add(itemKey));
       toast.success(`Ida e Volta guardadas em ${activeTrip?.title || "seu Roteiro"}!`, {
@@ -637,6 +640,7 @@ export function DiscoverClient({
       });
 
       if (error) throw error;
+      trackEvent("package_item_added", { source: "descobrir", category_id: catInfo.id, count: 1 }); // R5
 
       setSavedUrls((prev) => new Set(prev).add(itemKey));
       if (hotelDates) {

@@ -3,6 +3,7 @@
 // a área 8 é o cronograma diário e a área 9 consolida o orçamento.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { trackEvent } from "@/lib/events/client"; // R5
 import { RadarPackageWidget } from "@/components/package/RadarPackageWidget";
 import { Plus } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -194,6 +195,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
       .single();
     if (err) return setError(err.message);
     setItems((prev) => [...prev, data as PackageItem]);
+    trackEvent("package_item_added", { source: "meu_pacote", category_id: categoryId, count: 1 }); // R5
     setDrafts((prev) => ({ ...prev, [categoryId]: { title: "", cost: "", cur: prev[categoryId]?.cur } })); // Etapa 3d
   };
 
@@ -210,6 +212,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
       return false;
     }
     setItems((prev) => [...prev, data as PackageItem]);
+    trackEvent("package_item_added", { source: "meu_pacote", category_id: 10, count: 1 }); // R5
     return true;
   };
 
@@ -226,6 +229,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
       return false;
     }
     setItems((prev) => [...prev, data as PackageItem]);
+    trackEvent("package_item_added", { source: "meu_pacote", category_id: categoryId, count: 1 }); // R5
     if (!payload.address && !(categoryId === 4 && (payload.meta_details as Record<string, unknown> | undefined)?.kind === "passe")) {
       toast.info("Item salvo sem endereço.", {
         duration: 6000,

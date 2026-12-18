@@ -1,0 +1,23 @@
+/* R5: rodapé com aviso de privacidade */
+.footer {
+  margin-top: 3rem;
+  padding: 1.5rem 1rem 2rem;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--text-muted, #6b6b6b);
+  line-height: 1.5;
+}
+.footer p {
+  max-width: 760px;
+  margin: 0 auto 0.4rem;
+}
+.link {
+  text-decoration: underline;
+  font-weight: 600;
+  color: inherit;
+}
+.small {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}

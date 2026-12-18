@@ -1,0 +1,1744 @@
+{
+  "uid": "garimpatrip-painel",
+  "title": "GarimpaTrip — Cotas, Operação e Crescimento",
+  "description": "R4. Lê as tabelas do BigQuery (dataset garimpatrip_analytics) copiadas todo dia às 03:00 de Brasília.",
+  "tags": [
+    "garimpatrip",
+    "bigquery",
+    "cotas",
+    "finops"
+  ],
+  "timezone": "America/Sao_Paulo",
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "1h",
+  "schemaVersion": 39,
+  "version": 1,
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [],
+  "templating": {
+    "list": [
+      {
+        "name": "ds",
+        "label": "BigQuery",
+        "type": "datasource",
+        "query": "grafana-bigquery-datasource",
+        "current": {},
+        "hide": 0,
+        "refresh": 1,
+        "regex": "",
+        "options": []
+      },
+      {
+        "name": "tabelas",
+        "label": "Projeto.dataset",
+        "type": "constant",
+        "hide": 2,
+        "query": "garimpatrip.garimpatrip_analytics"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row",
+      "title": "1. Cotas gratuitas (APIs e plataformas)",
+      "collapsed": false,
+      "id": 1,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Maior cota em uso (última cópia)",
+      "id": 2,
+      "description": "A API mais perto do limite no momento da última cópia diária. Bloqueio do site em 90%.",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 0,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 1,
+          "rawSql": "SELECT api_quota_max_used_pct AS uso\nFROM `${tabelas}.finops_metrics`\nWHERE snapshot_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 40 DAY)\nORDER BY snapshot_at DESC\nLIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Chamadas bloqueadas hoje",
+      "id": 3,
+      "description": "Chamadas que o site barrou por cota no dia da última cópia.",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 4,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 1,
+          "rawSql": "SELECT api_quota_blocked_today AS bloqueadas\nFROM `${tabelas}.finops_metrics`\nWHERE snapshot_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 40 DAY)\nORDER BY snapshot_at DESC\nLIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "type": "gauge",
+      "title": "Banco do Supabase (500 MB)",
+      "id": 4,
+      "description": "",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 8,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 1,
+          "rawSql": "SELECT db_usage_pct AS uso\nFROM `${tabelas}.finops_metrics`\nWHERE snapshot_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 40 DAY)\nORDER BY snapshot_at DESC\nLIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true
+      }
+    },
+    {
+      "type": "gauge",
+      "title": "GitHub Actions no mês (2.000 min)",
+      "id": 5,
+      "description": "Minutos usados pelos robôs neste mês.",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 12,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 1,
+          "rawSql": "SELECT github_actions_usage_pct AS uso\nFROM `${tabelas}.finops_metrics`\nWHERE snapshot_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 40 DAY)\nORDER BY snapshot_at DESC\nLIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true
+      }
+    },
+    {
+      "type": "gauge",
+      "title": "Contas (teto de 1.000)",
+      "id": 6,
+      "description": "",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 16,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 1,
+          "rawSql": "SELECT profiles_usage_pct AS uso\nFROM `${tabelas}.finops_metrics`\nWHERE snapshot_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 40 DAY)\nORDER BY snapshot_at DESC\nLIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Última cópia para o BigQuery",
+      "id": 7,
+      "description": "Horas desde a última cópia diária. O robô roda às 03:00 de Brasília; acima de 26 horas, ele atrasou ou falhou.",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 20,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 1,
+          "rawSql": "SELECT TIMESTAMP_DIFF(CURRENT_TIMESTAMP(), snapshot_at, HOUR) AS horas\nFROM `${tabelas}.finops_metrics`\nWHERE snapshot_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 40 DAY)\nORDER BY snapshot_at DESC\nLIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "h",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 26
+              },
+              {
+                "color": "red",
+                "value": 50
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "type": "table",
+      "title": "Uso de cada cota (pico no período escolhido e mês atual)",
+      "id": 8,
+      "description": "Uma linha por API e período. Hora e dia mostram o maior uso dentro do período escolhido no topo do painel. Vermelho a partir de 90% (o site bloqueia).",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 1,
+          "rawSql": "WITH horas_dias AS (\n  SELECT provider, period, period_start, request_count, quota_limit, block_at, used_pct,\n    SUM(blocked_count) OVER (PARTITION BY provider, period) AS bloqueadas\n  FROM `${tabelas}.api_quota_usage`\n  WHERE $__timeFilter(period_start)\n  QUALIFY ROW_NUMBER() OVER (PARTITION BY provider, period ORDER BY used_pct DESC NULLS LAST, period_start DESC) = 1\n),\nmeses AS (\n  SELECT provider, period_start, request_count, quota_limit, block_at, used_pct, blocked_count\n  FROM `${tabelas}.api_quota_monthly`\n  WHERE period_start >= TIMESTAMP_TRUNC(CURRENT_TIMESTAMP(), MONTH)\n)\nSELECT provider AS API,\n  CASE period WHEN 'hour' THEN 'Hora (pico)' ELSE 'Dia (pico)' END AS Periodo,\n  period_start AS Quando, request_count AS Usado, quota_limit AS Limite,\n  block_at AS Bloqueia_em, used_pct AS Uso, bloqueadas AS Bloqueadas\nFROM horas_dias\nUNION ALL\nSELECT provider, 'Mês atual', period_start, request_count, quota_limit, block_at, used_pct, blocked_count\nFROM meses\nORDER BY Uso DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Uso"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 70
+                    },
+                    {
+                      "color": "red",
+                      "value": 90
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Bloqueadas"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Uso",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Uso diário de cada cota (%)",
+      "id": 9,
+      "description": "",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 15
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 0,
+          "rawSql": "SELECT period_start AS time, provider AS API, used_pct AS uso\nFROM `${tabelas}.api_quota_usage`\nWHERE period = 'day' AND $__timeFilter(period_start)\nORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Uso por hora de cada cota (%)",
+      "id": 10,
+      "description": "",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 15
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 0,
+          "rawSql": "SELECT period_start AS time, provider AS API, used_pct AS uso\nFROM `${tabelas}.api_quota_usage`\nWHERE period = 'hour' AND $__timeFilter(period_start)\nORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "pointSize": 4,
+            "showPoints": "always",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "row",
+      "title": "2. Chamadas de API",
+      "collapsed": false,
+      "id": 11,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 24
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Chamadas por dia, por API",
+      "id": 12,
+      "description": "",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 25
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 0,
+          "rawSql": "SELECT TIMESTAMP_TRUNC(created_at, DAY) AS time, provider AS API, COUNT(*) AS chamadas\nFROM `${tabelas}.api_calls`\nWHERE $__timeFilter(created_at)\nGROUP BY 1, 2\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "table",
+      "title": "Resumo por API no período",
+      "id": 13,
+      "description": "p95: 95% das chamadas responderam em até este tempo.",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 25
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 1,
+          "rawSql": "SELECT provider AS API,\n  COUNT(*) AS Chamadas,\n  COUNTIF(success IS FALSE) AS Erros,\n  ROUND(100 * SAFE_DIVIDE(COUNTIF(success IS FALSE), COUNT(*)), 1) AS Taxa_erro,\n  COUNTIF(blocked_by_quota) AS Bloqueadas_cota,\n  CAST(AVG(latency_ms) AS INT64) AS Latencia_media_ms,\n  APPROX_QUANTILES(latency_ms, 100)[SAFE_OFFSET(95)] AS Latencia_p95_ms\nFROM `${tabelas}.api_calls`\nWHERE $__timeFilter(created_at)\nGROUP BY provider\nORDER BY Chamadas DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Taxa_erro"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 5
+                    },
+                    {
+                      "color": "red",
+                      "value": 20
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "Latencia.*"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Latência média por API",
+      "id": 14,
+      "description": "",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 34
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 0,
+          "rawSql": "SELECT TIMESTAMP_TRUNC(created_at, DAY) AS time, provider AS API, AVG(latency_ms) AS latencia\nFROM `${tabelas}.api_calls`\nWHERE $__timeFilter(created_at) AND latency_ms IS NOT NULL\nGROUP BY 1, 2\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "table",
+      "title": "Últimos erros",
+      "id": 15,
+      "description": "",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 34
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 1,
+          "rawSql": "SELECT created_at AS Horario, provider AS API, endpoint AS Endpoint, status_code AS Codigo,\n  IF(blocked_by_quota, 'Bloqueada pela cota', COALESCE(error_message, '-')) AS Erro,\n  COALESCE(call_origin, '-') AS Origem\nFROM `${tabelas}.api_calls`\nWHERE $__timeFilter(created_at) AND (success IS FALSE OR blocked_by_quota)\nORDER BY created_at DESC\nLIMIT 50"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "type": "row",
+      "title": "3. Saúde do robô (GitHub Actions)",
+      "collapsed": false,
+      "id": 16,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 42
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "title": "Última execução de cada robô",
+      "id": 17,
+      "description": "daily_radar = preços do Radar. bigquery_sync = cópia para o BigQuery; ela se registra no fim, então aqui aparece a cópia do dia anterior. A de hoje aparece em 'Última cópia para o BigQuery', na seção 1.",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 12,
+        "x": 0,
+        "y": 43
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 1,
+          "rawSql": "SELECT pipeline_name AS Robo, created_at AS Horario, status AS Status,\n  duration_seconds AS Duracao, records_inserted AS Linhas, COALESCE(error_message, '-') AS Erro\nFROM `${tabelas}.pipeline_runs`\nWHERE created_at >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 30 DAY)\nQUALIFY ROW_NUMBER() OVER (PARTITION BY pipeline_name ORDER BY created_at DESC) = 1\nORDER BY Robo"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "success": {
+                        "text": "OK",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "failed": {
+                        "text": "FALHOU",
+                        "color": "red",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Duracao"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Execuções por dia (OK x falhou)",
+      "id": 18,
+      "description": "",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 12,
+        "x": 12,
+        "y": 43
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 0,
+          "rawSql": "SELECT TIMESTAMP_TRUNC(created_at, DAY) AS time, IF(status = 'success', 'OK', 'Falhou') AS resultado, COUNT(*) AS execucoes\nFROM `${tabelas}.pipeline_runs`\nWHERE $__timeFilter(created_at)\nGROUP BY 1, 2\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*OK.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*Falhou.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "table",
+      "title": "Histórico de execuções",
+      "id": 19,
+      "description": "",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 49
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 1,
+          "rawSql": "SELECT created_at AS Horario, pipeline_name AS Robo, status AS Status, duration_seconds AS Duracao,\n  records_inserted AS Linhas, COALESCE(error_message, '-') AS Erro\nFROM `${tabelas}.pipeline_runs`\nWHERE $__timeFilter(created_at)\nORDER BY created_at DESC\nLIMIT 100"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "success": {
+                        "text": "OK",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "failed": {
+                        "text": "FALHOU",
+                        "color": "red",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Duracao"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "type": "row",
+      "title": "4. Crescimento",
+      "collapsed": false,
+      "id": 20,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 57
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Contas ativas",
+      "id": 21,
+      "description": "",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 0,
+        "y": 58
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 1,
+          "rawSql": "SELECT COUNT(*) AS contas FROM `${tabelas}.users` WHERE removed_detected_at IS NULL"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Contas novas no período",
+      "id": 22,
+      "description": "",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 4,
+        "y": 58
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 1,
+          "rawSql": "SELECT COUNT(*) AS novas FROM `${tabelas}.users` WHERE $__timeFilter(created_at)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Viagens existentes",
+      "id": 23,
+      "description": "",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 8,
+        "y": 58
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 1,
+          "rawSql": "SELECT COUNT(*) AS viagens FROM `${tabelas}.trips` WHERE removed_detected_at IS NULL"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "purple",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Viagens criadas no período",
+      "id": 24,
+      "description": "Conta também viagens que depois foram apagadas.",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 12,
+        "y": 58
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 1,
+          "rawSql": "SELECT COUNT(*) AS viagens FROM `${tabelas}.trips` WHERE $__timeFilter(created_at)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "purple",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Cliques em parceiros no período",
+      "id": 25,
+      "description": "",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 16,
+        "y": 58
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 1,
+          "rawSql": "SELECT COUNT(*) AS cliques FROM `${tabelas}.site_events` WHERE event_type = 'affiliate_click' AND $__timeFilter(created_at)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Pessoas que clicaram",
+      "id": 26,
+      "description": "Contas ou sessões diferentes que clicaram em parceiros.",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 20,
+        "y": 58
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 1,
+          "rawSql": "SELECT COUNT(DISTINCT COALESCE(user_hash, session_id)) AS pessoas FROM `${tabelas}.site_events` WHERE event_type = 'affiliate_click' AND $__timeFilter(created_at)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Contas, viagens e cliques por dia",
+      "id": 27,
+      "description": "",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 63
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 0,
+          "rawSql": "SELECT TIMESTAMP_TRUNC(created_at, DAY) AS time, 'Contas novas' AS serie, COUNT(*) AS total\nFROM `${tabelas}.users` WHERE $__timeFilter(created_at) GROUP BY 1\nUNION ALL\nSELECT TIMESTAMP_TRUNC(created_at, DAY), 'Viagens criadas', COUNT(*)\nFROM `${tabelas}.trips` WHERE $__timeFilter(created_at) GROUP BY 1\nUNION ALL\nSELECT TIMESTAMP_TRUNC(created_at, DAY), 'Cliques em parceiros', COUNT(*)\nFROM `${tabelas}.site_events` WHERE event_type = 'affiliate_click' AND $__timeFilter(created_at) GROUP BY 1\nORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "barchart",
+      "title": "Cliques por parceiro",
+      "id": 28,
+      "description": "",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 0,
+        "y": 71
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 1,
+          "rawSql": "SELECT COALESCE(partner_name, 'Outro') AS Parceiro, COUNT(*) AS Cliques\nFROM `${tabelas}.site_events`\nWHERE event_type = 'affiliate_click' AND $__timeFilter(created_at)\nGROUP BY 1\nORDER BY Cliques DESC\nLIMIT 15"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "legend": {
+          "showLegend": false
+        },
+        "xTickLabelRotation": 0
+      }
+    },
+    {
+      "type": "barchart",
+      "title": "Destinos mais planejados",
+      "id": 29,
+      "description": "Destinos das viagens criadas no período (inclui as apagadas depois).",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 8,
+        "y": 71
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 1,
+          "rawSql": "SELECT COALESCE(destination_city, destination_iata, 'Não informado') AS Destino, COUNT(*) AS Viagens\nFROM `${tabelas}.trips`\nWHERE $__timeFilter(created_at)\nGROUP BY 1\nORDER BY Viagens DESC\nLIMIT 15"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "legend": {
+          "showLegend": false
+        }
+      }
+    },
+    {
+      "type": "table",
+      "title": "De onde vêm os cliques (cidade e estado)",
+      "id": 30,
+      "description": "Por enquanto só os cliques em parceiros têm cidade e estado. Acessos, buscas e cadastros ganham localização na R5.",
+      "datasource": {
+        "type": "grafana-bigquery-datasource",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 16,
+        "y": 71
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-bigquery-datasource",
+            "uid": "${ds}"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": 1,
+          "rawSql": "SELECT COALESCE(city, 'Desconhecida') AS Cidade, COALESCE(region, '-') AS Estado,\n  COALESCE(country, '-') AS Pais, COUNT(*) AS Cliques\nFROM `${tabelas}.site_events`\nWHERE event_type = 'affiliate_click' AND $__timeFilter(created_at)\nGROUP BY 1, 2, 3\nORDER BY Cliques DESC\nLIMIT 50"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    }
+  ]
+}

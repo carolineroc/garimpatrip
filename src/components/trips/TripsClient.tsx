@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
+import { trackEvent } from '@/lib/events/client'; // R5
 import { 
   Plus, 
   Trash2, 
@@ -138,6 +139,7 @@ export function TripsClient() {
       return setError(err.message);
     }
 
+    trackEvent('trip_created', { destination: destCity, source: 'minhas_viagens' }); // R5
     setForm(EMPTY_FORM);
     setOk(`Viagem para ${destCity} criada com sucesso!`);
     reload();
@@ -172,6 +174,7 @@ export function TripsClient() {
             toast.error('Não foi possível excluir a viagem.', { description: err.message });
             return;
           }
+          trackEvent('trip_deleted', { source: 'minhas_viagens' }); // R5
           toast.success(`"${trip.title}" foi excluída.`);
           reload();
         },

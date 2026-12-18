@@ -1,5 +1,6 @@
 // Retorno do login com Google: troca o código pela sessão e volta para a página de origem.
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
+import { recordEvent } from '@/lib/events/server'; // R5
 import { createSupabaseServer } from '@/lib/supabase/server';
 
 function safeNext(next: string | null): string {
@@ -23,6 +24,16 @@ export async function GET(request: Request) {
 
   // Registra o último acesso (usado pela regra de inatividade dos alertas).
   await supabase.from('profiles').update({ last_sign_in_at: new Date().toISOString() }).eq('id', data.user.id);
+
+  // R5: cadastro (conta criada agora) ou login
+  const user = data.user;
+  const isNew = Date.now() - Date.parse(user.created_at) < 2 * 60 * 1000;
+  after(() => recordEvent(request, {
+    event_type: isNew ? 'signup' : 'login',
+    page_path: next,
+    user_id: user.id,
+    metadata: { provider: 'google' },
+  }));
 
   return NextResponse.redirect(`${origin}${next}`);
 }
