@@ -1,7 +1,7 @@
 'use client';
 // R6: banner do topo do Meu Pacote: foto do destino (Wikimedia, com crédito), título e o clima num cartão de vidro.
 import { MONTH_NAMES, climateEmoji, weatherEmoji, type WeatherResult } from '@/lib/weather';
-import { MET_NORWAY_CREDIT_URL, NASA_POWER_CREDIT_URL, WIKIMEDIA_COMMONS_URL } from '@/lib/externalUrls';
+import { MET_NORWAY_CREDIT_URL, NASA_POWER_CREDIT_URL, WIKIMEDIA_COMMONS_URL } from '@/lib/thirdPartyUrls/externalUrls';
 import { dayLabel } from '@/lib/calendar';
 import type { Destination } from '@/types';
 import styles from '@/styles/Package.module.css';

@@ -5,7 +5,7 @@
 // e o site fica com São Paulo (GRU).
 import { NextResponse } from "next/server";
 import { apiFetch } from "@/lib/apiGate";
-import { TRAVELPAYOUTS_WHEREAMI_URL } from "@/lib/externalUrls";
+import { TRAVELPAYOUTS_WHEREAMI_URL } from "@/lib/thirdPartyUrls/externalUrls";
 
 export const dynamic = "force-dynamic";
 

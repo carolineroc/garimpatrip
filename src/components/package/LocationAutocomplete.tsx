@@ -5,7 +5,7 @@
 import React, { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { trackedFetch } from "@/lib/browserApi"; // R2a: registra a chamada no painel
-import { PHOTON_API_URL } from "@/lib/externalUrls";
+import { PHOTON_API_URL } from "@/lib/thirdPartyUrls/externalUrls";
 
 type Suggestion = { name: string; street?: string; housenumber?: string; city?: string; state?: string; country?: string; lat: number; lon: number; osm_id?: number; osm_type?: string };
 export type PickedPlace = { address: string; latitude: number; longitude: number; place_id: string };

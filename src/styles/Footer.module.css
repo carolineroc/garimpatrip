@@ -1,7 +1,7 @@
 /* R5: rodapé com aviso de privacidade */
 .footer {
   margin-top: 3rem;
-  padding: 1.5rem 1rem 2rem;
+  padding: 2rem 1.5rem 2.5rem;
   border-top: 1px solid rgba(0, 0, 0, 0.08);
   text-align: center;
   font-size: 0.82rem;
@@ -20,4 +20,10 @@
 .small {
   font-size: 0.75rem;
   opacity: 0.8;
+}
+/* R6c: aviso dos parceiros, com destaque leve */
+.partners {
+  font-weight: 600;
+  margin-bottom: 0.9rem !important;
+  color: var(--text-dark);
 }

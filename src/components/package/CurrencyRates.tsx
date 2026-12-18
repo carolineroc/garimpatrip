@@ -6,7 +6,7 @@ import React from 'react';
 import styles from '@/styles/Package.module.css';
 import { currencyName, formatMoney, formatRateBRL } from '@/lib/currency';
 import type { RatesState } from '@/hooks/useRates';
-import { EXCHANGERATE_API_CREDIT_URL } from '@/lib/externalUrls';
+import { EXCHANGERATE_API_CREDIT_URL } from '@/lib/thirdPartyUrls/externalUrls';
 
 interface Props {
   rates: RatesState;

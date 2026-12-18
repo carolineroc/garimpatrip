@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { GOOGLE_OAUTH_AUTH_URL } from '@/lib/externalUrls';
+import { GOOGLE_OAUTH_AUTH_URL } from '@/lib/thirdPartyUrls/externalUrls';
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);

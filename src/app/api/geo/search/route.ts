@@ -4,7 +4,7 @@
 //   -> { address, lat, lon } ou { address: null } se não achar um lugar dentro da cidade.
 import { NextResponse } from "next/server";
 import { apiFetch } from "@/lib/apiGate";
-import { GEOAPIFY_GEOCODE_SEARCH_URL } from "@/lib/externalUrls";
+import { GEOAPIFY_GEOCODE_SEARCH_URL } from "@/lib/thirdPartyUrls/externalUrls";
 
 const norm = (s: string) =>
   s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();

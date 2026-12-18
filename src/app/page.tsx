@@ -1,4 +1,4 @@
-// Página inicial: banner de busca + as 10 áreas do pacote em Bento Grid.
+// Página inicial: banner de busca + as 11 áreas do pacote em Bento Grid.
 import React from "react";
 import Link from "next/link";
 import {
@@ -69,11 +69,11 @@ export default async function HomePage({
         </div>
       </section>
 
-      {/* BENTO GRID DAS 10 MACROCATEGORIAS */}
+      {/* BENTO GRID DAS 11 ÁREAS */}
       <section className={styles.bentoSection}>
         <div className={styles.sectionHeader}>
           <div>
-            <span className={styles.sectionSub}>As 10 Áreas do Pacote</span>
+            <span className={styles.sectionSub}>As 11 Áreas do Pacote</span>
             <h2 className={styles.sectionTitle}>
               Explore por Categoria Modular
             </h2>
@@ -140,17 +140,13 @@ export default async function HomePage({
             <div className={styles.howNumber}>3</div>
             <h3 className={styles.howTitle}>Monte o Pacote</h3>
             <p className="gt-muted">
-              Transfira os escolhidos para as 10 áreas, acompanhe o orçamento e
+              Transfira os escolhidos para as 11 áreas, acompanhe o orçamento e
               reserve direto no site do parceiro.
             </p>
           </div>
         </div>
       </section>
 
-      <footer className={styles.footer}>
-        GarimpaTrip · Preços informados pelos parceiros podem mudar. A reserva é
-        sempre feita no site oficial de cada parceiro.
-      </footer>
     </main>
   );
 }

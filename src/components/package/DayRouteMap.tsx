@@ -15,7 +15,7 @@ import { isCopy } from "@/lib/calendarCopies";
 import { destOf } from "@/lib/itemKinds";
 import { km } from "@/lib/autoOrganize";
 import { trackedFetch } from "@/lib/browserApi"; // R2a: registra a chamada no painel
-import { GOOGLE_MAPS_DIR_URL, GOOGLE_MAPS_SEARCH_URL, LEAFLET_CSS_URL, LEAFLET_JS_URL, OPENTOPOMAP_TILES_URL, OPENTOPOMAP_URL, OPEN_METEO_GEOCODING_URL, OSM_COPYRIGHT_URL, OSM_TILES_URL } from "@/lib/externalUrls";
+import { GOOGLE_MAPS_DIR_URL, GOOGLE_MAPS_SEARCH_URL, LEAFLET_CSS_URL, LEAFLET_JS_URL, OPENTOPOMAP_TILES_URL, OPENTOPOMAP_URL, OPEN_METEO_GEOCODING_URL, OSM_COPYRIGHT_URL, OSM_TILES_URL } from "@/lib/thirdPartyUrls/externalUrls";
 
 declare global {
   interface Window {

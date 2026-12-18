@@ -5,7 +5,7 @@
 import { NextResponse } from "next/server";
 import { apiFetch, QuotaBlockedError } from "@/lib/apiGate";
 import { createSupabaseServer } from "@/lib/supabase/server";
-import { GARIMPATRIP_USER_AGENT, MET_NORWAY_FORECAST_URL, NASA_POWER_CLIMATOLOGY_URL } from "@/lib/externalUrls";
+import { GARIMPATRIP_USER_AGENT, MET_NORWAY_FORECAST_URL, NASA_POWER_CLIMATOLOGY_URL } from "@/lib/thirdPartyUrls/externalUrls";
 import { climateMonths, summarizeForecast, todayIn, weatherPlan, type WeatherResult } from "@/lib/weather";
 
 const HEADERS = { "User-Agent": GARIMPATRIP_USER_AGENT, Accept: "application/json" };

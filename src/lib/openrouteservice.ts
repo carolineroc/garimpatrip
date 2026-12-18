@@ -1,6 +1,6 @@
 import 'server-only';
 import { apiFetch, QuotaBlockedError } from '@/lib/apiGate';
-import { OPENROUTESERVICE_WALKING_URL } from '@/lib/externalUrls';
+import { OPENROUTESERVICE_WALKING_URL } from '@/lib/thirdPartyUrls/externalUrls';
 
 export interface ElevationPoint {
   distanceM: number;

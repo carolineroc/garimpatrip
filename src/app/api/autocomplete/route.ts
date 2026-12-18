@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiFetch, QuotaBlockedError } from "@/lib/apiGate";
 import aliasesData from "@/data/destination_aliases.json";
-import { GEONAMES_SEARCH_URL } from "@/lib/externalUrls";
+import { GEONAMES_SEARCH_URL } from "@/lib/thirdPartyUrls/externalUrls";
 
 export interface PlaceSuggestion {
   id: string;

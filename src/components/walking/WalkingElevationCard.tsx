@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Footprints, AlertTriangle, CheckCircle2, TrendingUp, Navigation, ExternalLink } from 'lucide-react';
-import { OSM_DIRECTIONS_URL } from '@/lib/externalUrls';
+import { OSM_DIRECTIONS_URL } from '@/lib/thirdPartyUrls/externalUrls';
 
 interface ElevationPoint {
   distanceM: number;

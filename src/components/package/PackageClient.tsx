@@ -57,6 +57,7 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
     reload: reloadTrips,
   } = useTrips(supabase, user, initialTripId);
   const [items, setItems] = useState<PackageItem[]>([]);
+  const [itemsLoadedFor, setItemsLoadedFor] = useState<string | null>(null); // R6c
   const [error, setError] = useState<string | null>(null);
   const [showRates, setShowRates] = useState(false); // Etapa 2c4
   const [editingTrip, setEditingTrip] = useState(false);
@@ -96,7 +97,26 @@ export function PackageClient({ initialTripId }: { initialTripId?: string }) {
     }
     setError(null);
     setItems((pi.data ?? []) as PackageItem[]);
+    setItemsLoadedFor(selectedId); // R6c: avisa que a página já tem o conteúdo para posicionar a rolagem
   }, [supabase, selectedId]);
+
+  // R6c: ao abrir, a página fica no topo (banner com o nome da cidade).
+  // Se o link tem âncora (#area-6, vindo dos cards da página inicial), vai direto para aquela área.
+  // Espera o pacote carregar, porque antes disso a área ainda não existe na tela.
+  const initialScrollDone = useRef(false);
+  useEffect(() => {
+    if (initialScrollDone.current || tripsLoading) return;
+    if (selectedId && itemsLoadedFor !== selectedId) return;
+    initialScrollDone.current = true;
+    if ("scrollRestoration" in window.history) window.history.scrollRestoration = "manual";
+    const hash = window.location.hash.slice(1);
+    const timer = window.setTimeout(() => {
+      const target = hash.startsWith("area-") ? document.getElementById(hash) : null;
+      if (target) target.scrollIntoView({ behavior: "auto", block: "start" });
+      else window.scrollTo({ top: 0, behavior: "auto" });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [tripsLoading, selectedId, itemsLoadedFor]);
 
   // R6: ao trocar de viagem, fecha a edição dos dados da viagem
   useEffect(() => {

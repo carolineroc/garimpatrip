@@ -26,7 +26,7 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
-from external_urls import (
+from thirdPartyUrls.external_urls import (
     AWESOMEAPI_LAST_URL,
     BRASILAPI_FERIADOS_URL,
     EXCHANGE_RATE_API_LATEST_URL,

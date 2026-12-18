@@ -2,7 +2,7 @@
 import React from "react";
 import { ExternalLink } from "lucide-react";
 import type { Trip } from "@/types";
-import { ANVISA_VACINACAO_URL, GOOGLE_SEARCH_URL } from "@/lib/externalUrls";
+import { ANVISA_VACINACAO_URL, GOOGLE_SEARCH_URL } from "@/lib/thirdPartyUrls/externalUrls";
 
 export function TravelDocumentsPanel({ trip }: { trip: Trip }) {
   const destination = encodeURIComponent(trip.destination_city);

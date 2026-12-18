@@ -2,7 +2,7 @@
 import { NextResponse } from 'next/server';
 import { calculateWalkingElevation } from '@/lib/openrouteservice';
 import { QuotaBlockedError } from '@/lib/apiGate';
-import { OSM_DIRECTIONS_URL } from '@/lib/externalUrls';
+import { OSM_DIRECTIONS_URL } from '@/lib/thirdPartyUrls/externalUrls';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);

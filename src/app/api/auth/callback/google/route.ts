@@ -2,7 +2,7 @@ import { NextResponse, after, type NextRequest } from 'next/server';
 import { recordEvent } from '@/lib/events/server'; // R5
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
-import { GOOGLE_OAUTH_TOKEN_URL } from '@/lib/externalUrls';
+import { GOOGLE_OAUTH_TOKEN_URL } from '@/lib/thirdPartyUrls/externalUrls';
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);

@@ -1,5 +1,5 @@
 import { trackedFetch } from "@/lib/browserApi";
-import { TRAVELPAYOUTS_AUTOCOMPLETE_URL } from "@/lib/externalUrls";
+import { TRAVELPAYOUTS_AUTOCOMPLETE_URL } from "@/lib/thirdPartyUrls/externalUrls";
 export const LOCAL_IATA: Record<string, string> = {
   "sao paulo": "SAO",
   jericoacoara: "JJD",

@@ -39,7 +39,7 @@ import styles from "@/styles/Discover.module.css";
 import { coordsFor } from "@/lib/placeCoords";
 import { linkDestination } from "@/lib/destinations/client"; // R6
 import { getVisitorOrigin } from "@/lib/visitorOrigin";
-import { BOOKING_SEARCH_URL, BRAVE_SEARCH_URL, CIVITATIS_SEARCH_URL, DUCKDUCKGO_SEARCH_URL, GETYOURGUIDE_SEARCH_URL, GOOGLE_FLIGHTS_URL, GOOGLE_MAPS_SEARCH_URL, GOOGLE_SEARCH_URL, TRIPADVISOR_SEARCH_URL, VIATOR_SEARCH_URL, YOUTUBE_SEARCH_URL } from "@/lib/externalUrls";
+import { BOOKING_SEARCH_URL, BRAVE_SEARCH_URL, CIVITATIS_SEARCH_URL, DUCKDUCKGO_SEARCH_URL, GETYOURGUIDE_SEARCH_URL, GOOGLE_FLIGHTS_URL, GOOGLE_MAPS_SEARCH_URL, GOOGLE_SEARCH_URL, TRIPADVISOR_SEARCH_URL, VIATOR_SEARCH_URL, YOUTUBE_SEARCH_URL } from "@/lib/thirdPartyUrls/externalUrls";
 
 const DEFAULT_ORIGIN = "São Paulo (GRU)";
 const DEFAULT_DESTINATION = "Paraty, Brasil";

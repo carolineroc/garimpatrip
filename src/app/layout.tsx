@@ -4,7 +4,8 @@ import { Navbar } from "@/components/layout/Navbar";
 import { GarimpaToaster } from "@/components/layout/GarimpaToaster";
 import { PageViewTracker } from "@/components/layout/PageViewTracker"; // R5
 import { Footer } from "@/components/layout/Footer"; // R5
-import { TP_EMBED_SCRIPT_URL } from "@/lib/externalUrls";
+import { ScrollToTop } from "@/components/layout/ScrollToTop"; // R6c
+import { TP_EMBED_SCRIPT_URL } from "@/lib/thirdPartyUrls/externalUrls";
 import "@/styles/globals.css";
 // import Script from "next/script";
 
@@ -50,6 +51,7 @@ export default function RootLayout({
         <Navbar />
         {children}
         <Footer />
+        <ScrollToTop />
         <GarimpaToaster />
         <PageViewTracker />
       </body>

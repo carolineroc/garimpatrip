@@ -15,7 +15,7 @@ import {
   GEONAMES_TIMEZONE_URL,
   WIKIMEDIA_COMMONS_API_URL,
   WIKIPEDIA_API_URL,
-} from "@/lib/externalUrls";
+} from "@/lib/thirdPartyUrls/externalUrls";
 import { distanceKm, placeNameFromLabel, countryFromLabel, countryNamePt, stripHtml } from "@/lib/destinations/shared";
 import type { Destination } from "@/types";
 

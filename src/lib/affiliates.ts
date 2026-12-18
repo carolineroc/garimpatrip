@@ -1,4 +1,4 @@
-import { AIRALO_URL, AIRHELP_URL, GOCITY_URL, KIWITAXI_URL, KLOOK_URL, RADICALSTORAGE_URL, TIQETS_URL, YESIM_URL } from '@/lib/externalUrls';
+import { AIRALO_URL, AIRHELP_URL, GOCITY_URL, KIWITAXI_URL, KLOOK_URL, RADICALSTORAGE_URL, TIQETS_URL, YESIM_URL } from '@/lib/thirdPartyUrls/externalUrls';
 export interface AffiliatePartner {
   id: string;
   name: string;

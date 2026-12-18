@@ -3,7 +3,7 @@
 // GET /api/geo/reverse?lat=-23.0&lon=-44.3  ->  { address: "Rua ..., Angra dos Reis" | null }
 import { NextResponse } from "next/server";
 import { apiFetch } from "@/lib/apiGate";
-import { GEOAPIFY_GEOCODE_REVERSE_URL } from "@/lib/externalUrls";
+import { GEOAPIFY_GEOCODE_REVERSE_URL } from "@/lib/thirdPartyUrls/externalUrls";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
