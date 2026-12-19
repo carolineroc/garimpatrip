@@ -59,13 +59,14 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: clamp(4px, 0.8vw, 14px); /* R6e: nomes novos do menu são maiores */
+  gap: clamp(4px, 0.9vw, 14px); /* R6e */
   min-width: 0;
 }
 
 .navLink {
   min-height: 40px;
-  padding: 0 8px; /* R6e */
+  padding: 4px 10px; /* R6e */
+  flex: 0 0 auto; /* R6e: não espremer o texto em 3 linhas */
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -73,7 +74,7 @@
   color: #4a4135;
   text-decoration: none;
   white-space: nowrap;
-  font-size: 0.84rem; /* R6e: antes 0.88rem */
+  font-size: 0.88rem;
   font-weight: 700;
   border-radius: 8px;
   transition: all 160ms ease;
@@ -87,6 +88,13 @@
 .navLinkActive {
   color: #8c4a0d;
   background: rgba(221, 160, 39, 0.18);
+}
+
+.navLabel { /* R6e: nomes com 2 ou mais palavras quebram em até duas linhas */
+  white-space: normal;
+  max-width: 9em;
+  line-height: 1.15;
+  text-align: left;
 }
 
 .linkIcon {
@@ -282,7 +290,7 @@
 .mobileActions .loginBtn { flex: 1 1 auto; justify-content: center; }
 
 /* BREAKPOINT DE RESPONSIVIDADE */
-@media (max-width: 1380px) { /* R6e: antes 1024px; com os nomes novos o menu completo só cabe a partir de 1381px */
+@media (max-width: 1220px) { /* R6e: antes 1024px; com os nomes novos o menu completo precisa de pelo menos 1221px */
   .desktopNav, .actions { display: none; }
   .menuToggle { display: inline-flex; }
 }

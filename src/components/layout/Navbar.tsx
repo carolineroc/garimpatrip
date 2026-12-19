@@ -85,7 +85,7 @@ export const Navbar = () => {
                     aria-hidden="true"
                   />
                 )}
-                <span>{label}</span>
+                <span className={styles.navLabel}>{label}</span>
                 {badge && <span className={styles.badge}>{badge}</span>}
               </Link>
             );
