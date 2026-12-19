@@ -1,4 +1,4 @@
-/* Estilos da Vitrine de Degustação do GarimpaTrip */
+/* Estilos do Resumo do Pacote (antiga Vitrine de Degustação do GarimpaTrip) */
 .wrapper {
   width: min(100%, 1280px);
   margin: 0 auto;
@@ -462,6 +462,28 @@
 .ctaPrimary:hover, .ctaSecondary:hover {
   transform: translateY(-2px);
 }
+
+/* R6e: Resumo do Pacote (dados reais) */
+.selectorSection :global(select) { min-width: min(100%, 360px); }
+.destInfo { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.destInfo .datesBox { margin: 0; }
+.weatherList li { list-style: none; }
+.weatherAlert a { color: inherit; text-decoration: underline; }
+.areaLink { color: inherit; text-decoration: none; transition: transform 150ms ease, box-shadow 150ms ease; }
+.areaLink:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(45, 36, 25, 0.08); }
+.areaEmpty { opacity: 0.62; }
+.areaLines { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.areaLines li { font-size: 0.86rem; color: #55493b; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.areaMore { font-weight: 700; color: #8c4a0d !important; }
+.areaStatus { margin-top: auto; font-size: 0.76rem; font-weight: 750; color: #6b5d49; background: #eee7da; border-radius: 999px; padding: 3px 10px; align-self: flex-start; }
+.fullWidth { grid-column: 1 / -1; }
+.dayGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.dayCard { background: #ffffff; border: 1px solid rgba(91, 73, 49, 0.12); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 5px; }
+.dayLabel { font-size: 0.82rem; font-weight: 900; color: #8c4a0d; text-transform: uppercase; letter-spacing: 0.03em; }
+.dayAnchor { font-size: 0.8rem; font-weight: 700; color: #2b78b8; }
+.dayItem { font-size: 0.86rem; color: #3b3327; line-height: 1.35; }
+.dayItem b { color: #27231e; margin-right: 4px; }
+.dayFree { font-size: 0.84rem; color: #8a7d69; font-style: italic; }
 
 /* RESPONSIVIDADE */
 @media (max-width: 900px) {
