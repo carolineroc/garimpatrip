@@ -58,6 +58,12 @@ export const OPENTRIPMAP_GEONAME_URL = "https://api.opentripmap.com/0.1/en/place
 export const OPENTRIPMAP_RADIUS_URL = "https://api.opentripmap.com/0.1/en/places/radius";
 /** Travelpayouts: preços de voos por data (chave TRAVELPAYOUTS_TOKEN). */
 export const TRAVELPAYOUTS_PRICES_FOR_DATES_URL = "https://api.travelpayouts.com/aviasales/v3/prices_for_dates";
+/** R7: Travelpayouts: menor tarifa por mês de uma rota (group_by=month; chave TRAVELPAYOUTS_TOKEN). */
+export const TRAVELPAYOUTS_GROUPED_PRICES_URL = "https://api.travelpayouts.com/aviasales/v3/grouped_prices";
+/** R7: Travelpayouts: lista pública de cidades com nome em português (sem chave). */
+export const TRAVELPAYOUTS_CITIES_PT_URL = "https://api.travelpayouts.com/data/pt/cities.json";
+/** R7: Travelpayouts: lista pública de países com nome em português (sem chave). */
+export const TRAVELPAYOUTS_COUNTRIES_PT_URL = "https://api.travelpayouts.com/data/pt/countries.json";
 /** Travelpayouts: cidade -> aeroporto (IATA). */
 export const TRAVELPAYOUTS_AUTOCOMPLETE_URL = "https://autocomplete.travelpayouts.com/places2";
 /** Travelpayouts: cidade aproximada pelo IP (origem automática). */

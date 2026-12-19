@@ -71,7 +71,7 @@ export function SummaryClient() {
   }, [supabase, selectedId]);
 
   const sample = isSampleView || !user;
-  const title = sample ? 'Resumo do Pacote (exemplo)' : 'Resumo do Pacote';
+  const title = sample ? 'Resumos dos Pacotes (exemplo)' : 'Resumos dos Pacotes';
 
   if (!authLoading && !tripsLoading && !selectedTrip) {
     return (

@@ -17,22 +17,23 @@ import {
 import styles from "@/styles/Navbar.module.css";
 import { useAuth } from "@/hooks/useAuth";
 
+// R7: nomes em duas linhas no menu do computador (label em cima, line2 embaixo).
 // R6d: nomes novos. Sem login, Resumo, Pacote e Pacotes mostram os exemplos (só para ver).
 // Links visiveis apenas para visitantes publicos
-const publicLinks: { href: string; label: string; icon: typeof Compass; badge?: string }[] = [
+const publicLinks: { href: string; label: string; line2?: string; icon: typeof Compass; badge?: string }[] = [
   { href: "/discover", label: "Descobrir", icon: Compass },
-  { href: "/vitrine", label: "Resumo do Pacote (exemplo)", icon: Sparkles },
-  { href: "/package", label: "Pacote editando (exemplo)", icon: BriefcaseBusiness },
-  { href: "/trips", label: "Roteiros de Exemplo", icon: Plane },
+  { href: "/vitrine", label: "Resumos dos", line2: "Pacotes (exemplo)", icon: Sparkles },
+  { href: "/package", label: "Pacote", line2: "editando (exemplo)", icon: BriefcaseBusiness },
+  { href: "/trips", label: "Roteiros", line2: "de Exemplo", icon: Plane },
   { href: "/radar", label: "Radar", icon: TrendingDown },
 ];
 
 // Links visiveis quando a pessoa esta logada
-const authenticatedLinks: { href: string; label: string; icon: typeof Compass; badge?: string }[] = [
+const authenticatedLinks: { href: string; label: string; line2?: string; icon: typeof Compass; badge?: string }[] = [
   { href: "/discover", label: "Descobrir", icon: Compass },
-  { href: "/vitrine", label: "Resumo do Pacote", icon: Sparkles },
-  { href: "/package", label: "Meu Pacote (editando)", icon: BriefcaseBusiness },
-  { href: "/trips", label: "Meus Roteiros", icon: Plane },
+  { href: "/vitrine", label: "Resumos dos", line2: "Pacotes", icon: Sparkles },
+  { href: "/package", label: "Meu Pacote", line2: "(editando)", icon: BriefcaseBusiness },
+  { href: "/trips", label: "Meus", line2: "Roteiros", icon: Plane },
   { href: "/radar", label: "Radar", icon: TrendingDown },
 ];
 
@@ -71,7 +72,7 @@ export const Navbar = () => {
 
         {/* NAVEGACAO CENTRAL (DESKTOP) */}
         <nav className={styles.desktopNav} aria-label="Navegacao principal">
-          {navLinks.map(({ href, label, icon: Icon, badge }) => {
+          {navLinks.map(({ href, label, line2, icon: Icon, badge }) => {
             const isActive = pathname === href || (href === "/trips" && pathname === "/my-trips");
             return (
               <Link
@@ -85,7 +86,10 @@ export const Navbar = () => {
                     aria-hidden="true"
                   />
                 )}
-                <span className={styles.navLabel}>{label}</span>
+                <span className={styles.navLabel}>
+                  <span className={styles.navLine}>{label}</span>
+                  {line2 && <span className={styles.navLine}>{line2}</span>}
+                </span>
                 {badge && <span className={styles.badge}>{badge}</span>}
               </Link>
             );
@@ -159,7 +163,7 @@ export const Navbar = () => {
               </strong>
             </div>
 
-            {navLinks.map(({ href, label, icon: Icon, badge }) => (
+            {navLinks.map(({ href, label, line2, icon: Icon, badge }) => (
               <Link
                 key={href}
                 href={href}
@@ -167,7 +171,7 @@ export const Navbar = () => {
                 onClick={() => setMenuOpen(false)}>
                 <div className={styles.mobileLinkContent}>
                   {Icon && <Icon size={18} className={styles.linkIcon} />}
-                  <span>{label}</span>
+                  <span>{line2 ? `${label} ${line2}` : label}</span>
                 </div>
                 {badge && <span className={styles.badge}>{badge}</span>}
               </Link>

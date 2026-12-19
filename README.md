@@ -102,7 +102,7 @@ npm run build     # build de produção
 1. No GitHub: **Settings → Secrets and variables → Actions → New repository secret** e crie:
    `TRAVELPAYOUTS_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`.
 2. Aba **Actions → GarimpaTrip Daily Radar Pipeline → Run workflow** para rodar a primeira vez.
-3. A partir daí ele roda sozinho todo dia às 06h UTC: cadastra as 15 rotas base, atualiza o calendário de feriados, grava os preços, desativa alertas de quem não entra há 90 dias e apaga preços com mais de 2 anos.
+3. A partir daí ele roda sozinho todo dia às 06h UTC: grava o preço das rotas monitoradas pelos usuários, atualiza o calendário de feriados, grava os preços, desativa alertas de quem não entra há 90 dias e apaga preços com mais de 2 anos.
 
 ---
 

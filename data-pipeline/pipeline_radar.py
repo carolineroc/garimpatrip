@@ -6,9 +6,9 @@ Executado diariamente às 06:00 UTC (03:00 Horário de Brasília)
 
 O que este robô faz, nesta ordem:
   1. Captura cotações de câmbio (USD, EUR, ARS) e grava em exchange_rates.
-  2. Garante que as 15 rotas base estratégicas existam em monitored_routes.
+  2. R7: as antigas 15 rotas fixas deixam de ser rota base (só seguem se alguém monitora).
   3. Preenche dim_calendar (2 anos para trás e ~13 meses para frente).
-  4. Para cada rota ATIVA (base + alertas dos usuários), consulta preços
+  4. Para cada rota ATIVA (rotas monitoradas pelos usuários), consulta preços
      na Travelpayouts uma única vez (sem duplicar chamadas).
   5. Desativa alertas de usuários inativos há mais de 60 dias.
   6. Exclui contas sem acesso há mais de 60 dias (libera espaço no plano Free).
@@ -44,31 +44,6 @@ CALENDAR_PAST_DAYS = 730    # 2 anos para trás
 CALENDAR_FUTURE_DAYS = 400  # ~13 meses para frente
 INACTIVITY_DAYS = 60        # regra de 60 dias
 SAMPLE_DAYS_AHEAD = 15      # R6d: exemplos sempre começam 15 dias depois de hoje
-
-# 15 ROTAS BASE ESTRATÉGICAS (10 GRU, 3 GIG, 2 VCP)
-BASE_ROUTES = [
-    # 10 rotas saindo de São Paulo (GRU)
-    {"origin": "GRU", "destination": "CNF", "name": "São Paulo -> Belo Horizonte"},
-    {"origin": "GRU", "destination": "GIG", "name": "São Paulo -> Rio de Janeiro"},
-    {"origin": "GRU", "destination": "BSB", "name": "São Paulo -> Brasília"},
-    {"origin": "GRU", "destination": "MCZ", "name": "São Paulo -> Maceió"},
-    {"origin": "GRU", "destination": "REC", "name": "São Paulo -> Recife"},
-    {"origin": "GRU", "destination": "SSA", "name": "São Paulo -> Salvador"},
-    {"origin": "GRU", "destination": "FOR", "name": "São Paulo -> Fortaleza"},
-    {"origin": "GRU", "destination": "MCO", "name": "São Paulo -> Orlando"},
-    {"origin": "GRU", "destination": "LIS", "name": "São Paulo -> Lisboa"},
-    {"origin": "GRU", "destination": "AMS", "name": "São Paulo -> Amsterdam"},
-
-    # 3 rotas saindo do Rio de Janeiro (GIG)
-    {"origin": "GIG", "destination": "SSA", "name": "Rio de Janeiro -> Salvador"},
-    {"origin": "GIG", "destination": "REC", "name": "Rio de Janeiro -> Recife"},
-    {"origin": "GIG", "destination": "LIS", "name": "Rio de Janeiro -> Lisboa"},
-
-    # 2 rotas saindo de Campinas (VCP)
-    {"origin": "VCP", "destination": "REC", "name": "Campinas -> Recife"},
-    {"origin": "VCP", "destination": "MCO", "name": "Campinas -> Orlando"},
-]
-
 
 # ------------------------------------------------------------------ SUPABASE
 def sb_headers(extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
@@ -241,15 +216,19 @@ def build_calendar(today: dt.date) -> int:
 
 
 # ------------------------------------------------------------------ ROTAS
-def ensure_base_routes() -> None:
-    rows = [{
-        "origin_iata": r["origin"],
-        "destination_iata": r["destination"],
-        "route_name": r["name"],
-        "is_base_route": True,
-        "is_active": True,
-    } for r in BASE_ROUTES]
-    sb_upsert("monitored_routes", rows, "origin_iata,destination_iata")
+def retire_base_routes() -> int:
+    """R7: as 15 rotas fixas saíram do Radar. Deixam de ser rota base e só continuam
+    ativas (com coleta diária) se alguém monitora a rota pelo Meu Pacote.
+    O histórico de preços já gravado fica guardado (a retenção de 2 anos continua)."""
+    base = sb_get("monitored_routes", {"select": "id", "is_base_route": "eq.true"})
+    if not base:
+        return 0
+    alerts = sb_get("user_route_alerts", {"select": "route_id", "is_active": "eq.true"})
+    followed = {a["route_id"] for a in alerts}
+    for r in base:
+        sb_patch("monitored_routes", {"id": f"eq.{r['id']}"},
+                 {"is_base_route": False, "is_active": r["id"] in followed})
+    return len(base)
 
 
 def active_routes() -> List[Dict[str, Any]]:
@@ -430,8 +409,9 @@ def run_pipeline() -> int:
         rates = fetch_currency_rates()
         print(f"[CÂMBIO]: Cotações capturadas: {rates}")
 
-        ensure_base_routes()
-        print(f"[ROTAS]: {len(BASE_ROUTES)} rotas base garantidas.")
+        retired = retire_base_routes()
+        if retired:
+            print(f"[ROTAS]: {retired} rotas fixas antigas deixaram de ser rota base (R7).")
 
         days = build_calendar(today)
         print(f"[CALENDÁRIO]: {days} dias atualizados em dim_calendar.")
