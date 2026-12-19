@@ -37,6 +37,7 @@ Para criar uma nova, copie `sql/migrations/_MODELO.sql`.
 | 008 | `008_retencao_observabilidade.sql` | Cria `purge_observability`: o robô do BigQuery apaga do Supabase eventos e chamadas de API com mais de 30 dias, depois de copiá-los | R3 |
 | 009 | `009_destinos_foto_pais.sql` | `destinations` ganha `country_code` (código do país) e `photo_page_url` (página da foto no Wikimedia, para o crédito) | R6 |
 | 010 | `010_pacotes_exemplo.sql` | `profiles.is_admin` (dona do site, sem limite de pacotes; o navegador não muda mais limites), `trips.is_sample` (exemplos com leitura pública dos itens), `touch_my_activity()` e `purge_inactive_accounts` poupando administradoras | R6d |
+| 011 | `011_caminhadas.sql` | Cria `walking_segments`: trechos a pé já verificados na OpenRouteService (subidas e descidas), guardados pelo servidor e válidos por 180 dias | R7b |
 
 ## Tabelas
 
@@ -73,6 +74,12 @@ Ainda ficam em `meta_details`: dados originais do parceiro (`raw_payload`, `prov
 | `price_history` | Histórico de tarifas | R | N, B |
 | `exchange_rates` | Cotações do robô diário | R | ninguém ainda |
 | `dim_calendar` | Dimensão de datas: feriados, férias, temporada | R | N |
+
+### Subidas e descidas a pé (R7b, migração 011)
+
+| Tabela | Para que serve | Grava | Lê |
+|---|---|---|---|
+| `walking_segments` | Um trecho a pé por linha (coordenadas arredondadas de ida, sem usuário): distância, tempo, subida, descida, trecho mais inclinado e nível (plano, moderado, forte). Verificado de novo depois de 180 dias | S | S |
 
 ### Observabilidade
 

@@ -21,6 +21,9 @@ import { formatDate } from '@/lib/format';
 import { MONTH_NAMES, climateEmoji, weatherEmoji, type WeatherResult } from '@/lib/weather';
 import { MET_NORWAY_CREDIT_URL, NASA_POWER_CREDIT_URL } from '@/lib/thirdPartyUrls/externalUrls';
 import { dayLabel } from '@/lib/calendar';
+import { withCalendarCopies } from '@/lib/calendarCopies';
+import { dayStops, daySegments, fetchWalks } from '@/components/package/DayRouteMap'; // R7b
+import { MAX_SEGMENTS_PER_REQUEST, daySummary, type WalkResult } from '@/lib/walking';
 import type { Destination, PackageItem, Trip, TripStatus } from '@/types';
 import styles from '@/styles/Vitrine.module.css';
 
@@ -133,6 +136,7 @@ export function SummaryView({
   const countdown = tripCountdown(selectedTrip.start_date, selectedTrip.end_date);
   const areas = buildAreaSummaries(items, selectedTrip);
   const plans = buildDayPlans(items, selectedTrip);
+  const walksByDay = useDayWalks(items, plans.map((p) => p.date)); // R7b
   const place = [destination?.name ?? selectedTrip.destination_city, destination?.country].filter(Boolean).join(', ');
   const editHref = sample ? '/package?exemplo=1' : '/package';
 
@@ -243,6 +247,11 @@ export function SummaryView({
                         </span>
                       ))
                     )}
+                    {walksByDay[d.date]?.length ? ( /* R7b: só o que já foi verificado no Meu Pacote */
+                      <span className={styles.dayItem} style={{ color: '#6b5b45' }}>
+                        <b>A pé:</b> {daySummary(walksByDay[d.date])}
+                      </span>
+                    ) : null}
                   </div>
                 ))}
               </div>
@@ -344,4 +353,41 @@ function WeatherCard({ weather, loading }: { weather: WeatherResult | null; load
       </div>
     </div>
   );
+}
+
+// R7b: subidas e descidas já verificadas no Meu Pacote, por dia (só leitura, não gasta cota).
+function useDayWalks(items: PackageItem[], dates: string[]): Record<string, WalkResult[]> {
+  const [out, setOut] = useState<Record<string, WalkResult[]>>({});
+  const calItems = withCalendarCopies(items);
+  const byDay = dates.map((date) => ({
+    date,
+    segs: daySegments(dayStops(calItems, date).stops).filter((g) => !g.skip),
+  }));
+  const signature = byDay.map((d) => `${d.date}:${d.segs.map((g) => g.key).join(';')}`).join('|');
+  useEffect(() => {
+    let off = false;
+    const all = byDay.flatMap((d) => d.segs);
+    if (all.length === 0) {
+      setOut({});
+      return;
+    }
+    const chunks: (typeof all)[] = [];
+    for (let i = 0; i < all.length; i += MAX_SEGMENTS_PER_REQUEST) chunks.push(all.slice(i, i + MAX_SEGMENTS_PER_REQUEST));
+    Promise.all(chunks.map((c) => fetchWalks(c, true))).then((answers) => {
+      if (off) return;
+      const found = new Map<string, WalkResult>();
+      answers.forEach((a) => a.results.forEach((r) => found.set(r.key, r)));
+      const next: Record<string, WalkResult[]> = {};
+      byDay.forEach((d) => {
+        const list = d.segs.map((g) => found.get(g.key)).filter((r): r is WalkResult => Boolean(r));
+        if (list.length) next[d.date] = list;
+      });
+      setOut(next);
+    });
+    return () => {
+      off = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signature]);
+  return out;
 }

@@ -96,6 +96,8 @@ export const TP_EMBED_SCRIPT_URL = "https://tp-em.com/NTk2MzMw.js";
 // ---------------------------------------------------------------------------
 /** Crédito obrigatório do OpenStreetMap. */
 export const OSM_COPYRIGHT_URL = "https://www.openstreetmap.org/copyright";
+/** R7b: crédito obrigatório da OpenRouteService (subidas e descidas a pé). */
+export const OPENROUTESERVICE_CREDIT_URL = "https://openrouteservice.org/";
 /** Crédito do OpenTopoMap. */
 export const OPENTOPOMAP_URL = "https://opentopomap.org";
 /** Crédito obrigatório da ExchangeRate-API. */

@@ -44,6 +44,12 @@ export default function PrivacidadePage() {
         Wikipédia, MET Norway e NASA). Eles recebem só o nome do lugar, nunca
         seus dados de cadastro.
       </p>
+      <p>
+        Quando você pede para verificar se o trajeto do dia possui subidas e
+        descidas, o site envia à OpenRouteService (HeiGIT) só as coordenadas de
+        cada trecho, sem nome, e-mail ou dados do pacote. O resultado fica
+        guardado para não precisar consultar de novo.
+      </p>
 
       <h2>Ofertas de parceiros</h2>
       <p>

@@ -6,8 +6,10 @@
 // - "Mapa / Relevo": troca o fundo (OpenStreetMap ou OpenTopoMap, gratuitos e sem chave).
 // - "Abrir rota do dia no Google Maps": trajeto real pelas ruas, com as paradas em ordem.
 // - "Viagem toda": todos os itens com endereço, sem linhas.
+// - R7b: botão "Verificar se o trajeto possui subidas e descidas" (OpenRouteService). Cada trecho de até
+//   5 km ganha uma etiqueta verde, amarela ou vermelha; o que já foi verificado aparece sozinho.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, Layers, Mountain, Map as MapIcon } from "lucide-react";
+import { ExternalLink, Footprints, Layers, Mountain, Map as MapIcon } from "lucide-react";
 import type { PackageItem } from "@/types";
 import { areaNumber } from "@/lib/categories";
 import { dayLabel, orderDayItems, timeLabel } from "@/lib/calendar";
@@ -15,7 +17,8 @@ import { isCopy } from "@/lib/calendarCopies";
 import { destOf } from "@/lib/itemKinds";
 import { km } from "@/lib/autoOrganize";
 import { trackedFetch } from "@/lib/browserApi"; // R2a: registra a chamada no painel
-import { GOOGLE_MAPS_DIR_URL, GOOGLE_MAPS_SEARCH_URL, LEAFLET_CSS_URL, LEAFLET_JS_URL, OPENTOPOMAP_TILES_URL, OPENTOPOMAP_URL, OPEN_METEO_GEOCODING_URL, OSM_COPYRIGHT_URL, OSM_TILES_URL } from "@/lib/thirdPartyUrls/externalUrls";
+import { LEVEL_COLORS, STEEP_ADVICE, skipReason, segmentKey, walkSummary, type SkipReason, type WalkResult } from "@/lib/walking"; // R7b
+import { OPENROUTESERVICE_CREDIT_URL, GOOGLE_MAPS_DIR_URL, GOOGLE_MAPS_SEARCH_URL, LEAFLET_CSS_URL, LEAFLET_JS_URL, OPENTOPOMAP_TILES_URL, OPENTOPOMAP_URL, OPEN_METEO_GEOCODING_URL, OSM_COPYRIGHT_URL, OSM_TILES_URL } from "@/lib/thirdPartyUrls/externalUrls";
 
 declare global {
   interface Window {
@@ -43,7 +46,7 @@ const AREA_COLORS: Record<number, string> = {
 };
 const colorOf = (categoryId: number) => AREA_COLORS[categoryId] ?? "#e85d4a";
 
-interface Stop {
+export interface Stop {
   key: string;
   title: string;
   lat: number;
@@ -86,7 +89,7 @@ function itemStop(i: PackageItem, role: Stop["role"], key: string): Stop {
 }
 
 /** Paradas do dia, na ordem: hospedagem (manhã) -> itens do calendário -> hospedagem (noite). */
-function dayStops(items: PackageItem[], d: string): { stops: Stop[]; noAddress: number } {
+export function dayStops(items: PackageItem[], d: string): { stops: Stop[]; noAddress: number } {
   const ofDay = orderDayItems(items.filter((i) => day(i.cal_date) === d));
   const stops: Stop[] = [];
   const { morning, night } = lodgingFor(items, d);
@@ -137,6 +140,52 @@ function googleLinks(stops: Stop[]): string[] {
 
 const fmtKm = (v: number) => (v < 1 ? `${Math.round(v * 1000)} m` : `${v.toFixed(1).replace(".", ",")} km`);
 
+// R7b: trechos entre paradas seguidas do dia (o índice é o da parada de chegada)
+export interface DaySegment {
+  index: number;
+  key: string;
+  from: { lat: number; lon: number };
+  to: { lat: number; lon: number };
+  skip: SkipReason | null;
+}
+export function daySegments(stops: Stop[]): DaySegment[] {
+  const out: DaySegment[] = [];
+  for (let k = 1; k < stops.length; k++) {
+    const a = { lat: stops[k - 1].lat, lon: stops[k - 1].lon };
+    const b = { lat: stops[k].lat, lon: stops[k].lon };
+    out.push({ index: k, key: segmentKey(a, b), from: a, to: b, skip: skipReason(a, b, stops[k].boat) });
+  }
+  return out;
+}
+
+type WalkStatus = "ok" | "partial" | "quota" | "not_configured" | "error";
+const WALK_MESSAGES: Record<Exclude<WalkStatus, "ok">, string> = {
+  partial: "Alguns trechos não puderam ser verificados agora. Tente de novo mais tarde.",
+  quota: "O limite diário de verificações de relevo foi atingido. Tente de novo amanhã.",
+  not_configured: "A verificação de subidas e descidas ainda não está ligada no site.",
+  error: "Não foi possível verificar o trajeto agora. Tente de novo em instantes.",
+};
+
+/** Pede os trechos ao servidor. cacheOnly = só o que já foi verificado (não gasta cota). */
+export async function fetchWalks(
+  segments: { from: { lat: number; lon: number }; to: { lat: number; lon: number } }[],
+  cacheOnly: boolean,
+): Promise<{ results: WalkResult[]; status: WalkStatus }> {
+  if (segments.length === 0) return { results: [], status: "ok" };
+  try {
+    const res = await fetch("/api/routes/walking", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ segments: segments.map(({ from, to }) => ({ from, to })), cacheOnly }),
+    });
+    if (!res.ok) return { results: [], status: "error" };
+    const data = await res.json();
+    return { results: Array.isArray(data.results) ? data.results : [], status: (data.status as WalkStatus) ?? "ok" };
+  } catch {
+    return { results: [], status: "error" };
+  }
+}
+
 interface Props {
   days: string[];
   /** Itens do calendário (originais + cópias) */
@@ -185,6 +234,52 @@ export function DayRouteMap({ days, items, destCity }: Props) {
   const current = isAll ? { stops: allStops, noAddress: 0 } : stopsByDay[selected] ?? { stops: [], noAddress: 0 };
   const links = isAll ? [] : googleLinks(current.stops);
   const realStops = current.stops.filter((s) => s.role === "stop").length;
+
+  // R7b: subidas e descidas
+  const [walks, setWalks] = useState<Record<string, WalkResult>>({});
+  const [checkedDays, setCheckedDays] = useState<Record<string, boolean>>({});
+  const [walkLoading, setWalkLoading] = useState(false);
+  const [walkMsg, setWalkMsg] = useState<string | null>(null);
+  const segments = useMemo(() => (isAll ? [] : daySegments(current.stops)), [isAll, current.stops]);
+  const walkable = segments.filter((g) => !g.skip);
+  const pending = walkable.filter((g) => !walks[g.key]);
+  const segByIndex = useMemo(() => {
+    const m: Record<number, DaySegment> = {};
+    segments.forEach((g) => (m[g.index] = g));
+    return m;
+  }, [segments]);
+  const addWalks = (list: WalkResult[]) =>
+    list.length && setWalks((old) => {
+      const next = { ...old };
+      list.forEach((r) => (next[r.key] = r));
+      return next;
+    });
+  const walkKeys = walkable.map((g) => g.key).join(";");
+  useEffect(() => {
+    // Mostra sozinho o que já foi verificado antes (sem gastar cota)
+    setWalkMsg(null);
+    const todo = walkable.filter((g) => !walks[g.key]);
+    if (todo.length === 0) return;
+    let off = false;
+    fetchWalks(todo, true).then(({ results }) => {
+      if (!off) addWalks(results);
+    });
+    return () => {
+      off = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [walkKeys]);
+  async function checkWalks() {
+    if (pending.length === 0 || walkLoading) return;
+    setWalkLoading(true);
+    setWalkMsg(null);
+    const { results, status } = await fetchWalks(pending, false);
+    addWalks(results);
+    setCheckedDays((old) => ({ ...old, [selected]: true }));
+    if (status !== "ok") setWalkMsg(WALK_MESSAGES[status]);
+    setWalkLoading(false);
+  }
+  const anyWalk = walkable.some((g) => walks[g.key]);
 
   // Carrega o Leaflet (mesmo arquivo usado antes pelo mapa consolidado)
   useEffect(() => {
@@ -250,7 +345,11 @@ export function DayRouteMap({ days, items, destCity }: Props) {
   }, [ready, relief]);
 
   // Desenha as paradas do dia selecionado
-  const drawKey = JSON.stringify([selected, current.stops.map((s) => [s.key, s.lat, s.lon, s.time, s.note])]);
+  const drawKey = JSON.stringify([
+    selected,
+    current.stops.map((s) => [s.key, s.lat, s.lon, s.time, s.note]),
+    segments.map((g) => walks[g.key]?.level ?? null), // R7b: cor da linha pelo relevo
+  ]);
   useEffect(() => {
     const map = mapRef.current;
     const layer = layerRef.current;
@@ -305,6 +404,7 @@ export function DayRouteMap({ days, items, destCity }: Props) {
       if (!isAll && k > 0) {
         const prev = stops[k - 1];
         if (prev.lat === s.lat && prev.lon === s.lon) return;
+        const walk = walks[segmentKey({ lat: prev.lat, lon: prev.lon }, { lat: s.lat, lon: s.lon })]; // R7b
         L.polyline(
           [
             [prev.lat, prev.lon],
@@ -312,9 +412,16 @@ export function DayRouteMap({ days, items, destCity }: Props) {
           ],
           s.boat
             ? { color: "#0284c7", weight: 3, opacity: 0.9, dashArray: "6 8" }
-            : { color: "#d97706", weight: 3, opacity: 0.85 },
+            : walk
+              ? { color: LEVEL_COLORS[walk.level].line, weight: 4, opacity: 0.9 }
+              : { color: "#d97706", weight: 3, opacity: 0.85 },
         )
-          .bindTooltip(`${s.boat ? "Travessia por água · " : ""}${fmtKm(km(prev, s))} em linha reta`, { sticky: true })
+          .bindTooltip(
+            walk
+              ? `${fmtKm(km(prev, s))} em linha reta · ${walkSummary(walk)}`
+              : `${s.boat ? "Travessia por água · " : ""}${fmtKm(km(prev, s))} em linha reta`,
+            { sticky: true },
+          )
           .addTo(layer);
       }
     });
@@ -407,15 +514,55 @@ export function DayRouteMap({ days, items, destCity }: Props) {
                     {s.time ? <strong>{s.time} · </strong> : null}
                     {s.title}
                     {dist ? <span style={{ color: "#94a3b8" }}> · {s.boat ? "travessia por água, " : ""}{dist}</span> : null}
+                    {(() => {
+                      // R7b: etiqueta de subidas e descidas do trecho que chega nesta parada
+                      const g = segByIndex[k];
+                      const w = g ? walks[g.key] : undefined;
+                      if (w) {
+                        const c = LEVEL_COLORS[w.level];
+                        return (
+                          <div style={{ margin: "0.2rem 0 0.15rem" }}>
+                            <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem", background: c.bg, color: c.text, borderRadius: 999, padding: "0.12rem 0.55rem", fontSize: "0.76rem", fontWeight: 600 }}>
+                              <Footprints size={12} /> {walkSummary(w)}
+                            </span>
+                            {w.level === "forte" ? (
+                              <span style={{ display: "block", fontSize: "0.74rem", color: c.text, marginTop: "0.15rem" }}>{STEEP_ADVICE}</span>
+                            ) : null}
+                          </div>
+                        );
+                      }
+                      if (g?.skip === "far" && checkedDays[selected]) {
+                        return <div style={{ fontSize: "0.74rem", color: "#64748b" }}>Mais de 5 km: melhor ir de transporte.</div>;
+                      }
+                      return null;
+                    })()}
                   </li>
                 );
               })}
             </ol>
+            {pending.length > 0 ? ( /* R7b */
+              <button type="button" className="gt-btn gt-btn-light gt-btn-sm" onClick={checkWalks} disabled={walkLoading} style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", marginTop: "0.6rem" }}>
+                <Mountain size={14} /> {walkLoading
+                  ? "Verificando o trajeto…"
+                  : checkedDays[selected]
+                    ? "Verificar de novo os trechos que faltaram"
+                    : "Verificar se o trajeto possui subidas e descidas"}
+              </button>
+            ) : null}
+            {walkMsg ? <p style={{ margin: "0.4rem 0 0", fontSize: "0.8rem", color: "#92400e" }}>{walkMsg}</p> : null}
             <p style={{ margin: "0.4rem 0 0", fontSize: "0.78rem", color: "#94a3b8" }}>
               Distâncias em linha reta. O trajeto real pelas ruas abre no Google Maps.
               {current.stops.some((s) => s.boat) ? " Travessias por água aparecem tracejadas e o Google Maps pode não traçá-las." : ""}
               {current.noAddress > 0 ? ` ${current.noAddress} item(ns) sem endereço ficam só no calendário.` : ""}
             </p>
+            {anyWalk ? ( /* R7b: crédito exigido pela OpenRouteService */
+              <p style={{ margin: "0.25rem 0 0", fontSize: "0.74rem", color: "#94a3b8" }}>
+                Subidas e descidas a pé, em trechos de até 5 km: estimativa da{" "}
+                <a href={OPENROUTESERVICE_CREDIT_URL} target="_blank" rel="noopener noreferrer" style={{ color: "#64748b" }}>© openrouteservice by HeiGIT</a>
+                {" "}com dados do{" "}
+                <a href={OSM_COPYRIGHT_URL} target="_blank" rel="noopener noreferrer" style={{ color: "#64748b" }}>OpenStreetMap</a>. Confira no local.
+              </p>
+            ) : null}
           </>
         )}
       </div>
